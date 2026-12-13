@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Le Puits</title>
+<meta name="claude:search" content="Un jeu incrémental (idle game) de forage en texte, dans l'esprit de A Dark Room et Universal Paperclips. On creuse un puits toujours plus profond : chaque strate rapporte plus mais résiste davantage, il faut répartir son argent entre forage et extraction. Coupe géologique animée, journal mystérieux, améliorations, ingénierie sans fin, prestige et sauvegarde en ligne.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik+Mono+One&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sombre, silencieux, de plus en plus inquiétant à mesure qu'on descend
+   IDEA: le carnet de bord d'un chef de chantier minier et la coupe géologique affichée au mur
+   PICTURE: une coupe verticale des strates, le puits qui s'enfonce, la tête de forage qui avance
+   COLOUR and TYPE: roche noire, lumière de lampe ambrée, minerai turquoise ; Rubik Mono One + Space Mono
+   LAYOUT: action et journal à gauche, coupe au centre, achats à droite ; empilé sur mobile */
+:root{color-scheme:light dark;--bg:light-dark(#e9e4dc,#100e0c);--ink:light-dark(#1c1916,#ebe2d3);--mut:light-dark(#6d655a,#8f8576);--amb:light-dark(#a85d00,#f2a33a);--ore:light-dark(#1d7f74,#57c4b8);--line:light-dark(#cbc2b4,#2d2822);--card:light-dark(#f5f1ea,#18150f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Space Mono",ui-monospace,monospace;overflow-x:clip}
+button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--ink);padding:10px 12px;min-height:44px;cursor:pointer;text-align:left}
+button:hover:not(:disabled){background:var(--ink);color:var(--bg)}
+button:disabled{opacity:.4;cursor:default;border-style:dashed}
+button:focus-visible{outline:2px solid var(--amb);outline-offset:2px}
+h2{font-size:13px;font-weight:700;color:var(--mut);margin:0 0 8px;border-bottom:1px solid var(--line);padding-bottom:5px}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(16px,3vw,36px) max(4vw,14px)}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 20px;margin-bottom:20px}
+header h1{font:400 clamp(30px,5vw,46px)/1.05 "Rubik Mono One",sans-serif;margin:0;letter-spacing:-.02em}
+header p{margin:0;color:var(--mut)}
+.grid{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.1fr) minmax(0,1.15fr);gap:26px}
+@media(max-width:1000px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.c3{grid-column:1/-1}}
+@media(max-width:620px){.grid{grid-template-columns:minmax(0,1fr)}.c2{order:-1}}
+.big{width:100%;font:400 20px "Rubik Mono One",sans-serif;padding:18px;text-align:center;border-width:2px}
+.stats{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;margin:16px 0}
+.stats b{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.stats .a{color:var(--amb)}.stats .o{color:var(--ore)}
+#log{list-style:none;margin:8px 0 0;padding:0;max-height:330px;overflow:hidden;mask-image:linear-gradient(#000 55%,transparent)}
+#log li{padding:3px 0;font-size:14px}#log li:first-child{font-weight:700}
+</style>
+<div class="wrap">
+<a href="../" style="display:inline-block;font-size:13px;color:inherit;opacity:.65;margin-bottom:10px;text-decoration:none">← Petits Mondes</a>
+<header><h1>Le Puits</h1><p id="puitsno">Puits n° 1</p></header>
+<div class="grid">
+ <section class="c1">
+  <button class="big" id="dig">Creuser</button>
+  <div class="stats" id="stats"></div>
+  <h2>Carnet de chantier</h2>
+  <ul id="log"></ul>
+ </section>
+<style>
+.shaft{position:relative;height:460px;overflow:hidden;border:2px solid var(--ink);background:#0b0907}
+.sky{position:absolute;left:0;right:0;height:60px;background:linear-gradient(light-dark(#9cc3d8,#1a2230),light-dark(#d7e6ee,#2a3140))}
+.strata{position:absolute;left:0;right:0;top:0;transition:transform .35s linear}
+.band{position:absolute;left:0;right:0;height:120px;border-top:1px solid #0006}
+.band::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 20% 30%,#fff2 0 2px,transparent 3px) 0 0/34px 26px,radial-gradient(circle at 70% 60%,#0003 0 3px,transparent 4px) 0 0/41px 37px}
+.band span{position:absolute;left:8px;top:6px;font-size:12px;color:#fff;text-shadow:0 1px 2px #000;z-index:1;white-space:nowrap}
+.band em{position:absolute;right:8px;top:6px;font-size:12px;font-style:normal;color:#fff;text-shadow:0 1px 2px #000;z-index:1}
+.hole{position:absolute;left:calc(50% - 13px);width:26px;top:60px;background:#050403;box-shadow:inset 3px 0 0 #0008,inset -3px 0 0 #fff1;transition:height .35s linear}
+.drill{position:absolute;left:calc(50% - 17px);width:34px;height:26px;transition:top .35s linear}
+.drill::before{content:"";position:absolute;inset:0;background:conic-gradient(from 135deg at 50% 100%,var(--amb) 0 90deg,transparent 0);animation:spin .5s steps(4) infinite}
+.drill::after{content:"";position:absolute;left:-40px;right:-40px;top:-30px;height:70px;background:radial-gradient(closest-side,#f2a33a55,transparent);pointer-events:none}
+@keyframes spin{50%{filter:brightness(1.6)}}
+.dlabel{position:absolute;right:8px;bottom:8px;background:#000a;color:#fff;padding:4px 8px;font-size:13px;z-index:2}
+.cap{font-size:13px;color:var(--mut);margin:6px 0 0}
+</style>
+ <section class="c2">
+  <div class="shaft" id="shaft" aria-label="Coupe du puits"><div class="strata" id="strata"><div class="sky"></div><div id="bands"></div><div class="hole" id="hole"></div><div class="drill" id="drill"></div></div><div class="dlabel" id="dlabel">0 m</div></div>
+  <p class="cap" id="cap">Chaque strate rapporte ×1,3 mais résiste ×3,2 de plus.</p>
+ </section>
+<style>
+.mult{display:flex;gap:6px;margin-bottom:12px}.mult button{flex:1;text-align:center;padding:6px;min-height:36px;font-size:13px}
+.mult button.sel{background:var(--ink);color:var(--bg)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+@media(max-width:460px){.cols{grid-template-columns:minmax(0,1fr)}}
+.list{display:grid;gap:6px;margin-bottom:18px}
+.it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px;width:100%;font-size:14px;position:relative}
+/* textes sur une ligne : la taille des boutons ne bouge plus pendant un clic */
+.it .n{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.it .c{white-space:nowrap;text-align:right}.it .d{grid-column:1/-1;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it:hover:not(:disabled) .d{color:inherit}
+.it.best{box-shadow:inset 0 0 0 2px var(--amb),inset 6px 0 0 var(--amb)}
+.it.best::after{content:"meilleur";position:absolute;top:-8px;right:6px;background:var(--amb);color:#100e0c;font-size:11px;line-height:16px;padding:0 5px;pointer-events:none}
+.pres{border:2px solid var(--amb);padding:12px;margin-bottom:18px}.pres p{margin:0 0 10px;font-size:13px}
+footer{margin-top:28px;font-size:13px;color:var(--mut);display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+footer button{padding:6px 10px;min-height:36px;font-size:13px}
+</style>
+ <section class="c3">
+  <div class="pres hide" id="pres"><h2>Sceller le puits</h2><p id="prestxt"></p><button class="big" id="presbtn" style="font-size:14px">Sceller et recommencer ailleurs</button></div>
+  <div class="mult" id="mult"><button data-m="1" class="sel">x1</button><button data-m="10">x10</button><button data-m="max">max</button></div>
+  <div class="cols">
+   <div><h2>Forage · m de roche/s</h2><div class="list" id="fl"></div></div>
+   <div id="ewrap" class="hide"><h2>Extraction · minerai/s</h2><div class="list" id="el"></div></div>
+  </div>
+  <div id="uwrap" class="hide"><h2>Améliorations</h2><div class="list" id="ul"></div></div>
+ </section>
+</div>
+<footer><span id="savenote">Connexion à la sauvegarde…</span><button id="reset">Tout effacer</button><span id="confirm" class="hide">Sûr ? <button id="yes">Oui, effacer</button> <button id="no">Non</button></span></footer>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const SUF=['','k','M','Md','T','Qa','Qi','Sx','Sp','Oc','No','Dc'];
+const fmt=n=>{if(!isFinite(n))return'∞';if(n<1000)return n<10&&n%1?n.toFixed(1):Math.floor(n).toString();const e=Math.floor(Math.log10(n)/3);if(e<SUF.length)return(n/1000**e).toFixed(n/1000**e<100?2:1).replace('.',',')+' '+SUF[e];return n.toExponential(2).replace('+','')};
+const fm=m=>m<1000?Math.floor(m)+' m':(m/1000).toFixed(2).replace('.',',')+' km';
+
+// Strates : toutes les 100 m. Valeur ×1,3, dureté ×3,2 par strate (la dureté doit l'emporter, sinon le jeu s'emballe)
+const LAY=[['Terre','#6b4a2f','La terre est meuble. Ça ira vite.'],['Argile','#9a5b3c','L\'argile colle aux bottes.'],['Charbon','#2b2a2a','Les murs deviennent noirs. Ça sent la fumée froide.'],['Fer','#7a3b28','La pioche rebondit sur une veine rouge.'],['Cuivre','#3f6b5c','Le métal vert brille à la lampe.'],['Argent','#6d7378','Un reflet blanc dans la roche. Les mineurs se taisent.'],['Or','#8a6a1c','De l\'or. Personne ne dit rien, mais tout le monde a vu.'],['Rubis','#6e1f2c','Les pierres sont rouges comme des braises.'],['Saphir','#1f3570','Il fait plus chaud. Il ne devrait pas faire plus chaud.'],['Émeraude','#145741','La roche vibre doucement, à intervalles réguliers.'],['Diamant','#4d6a7a','Un diamant gros comme un poing. Puis un autre.'],['Obsidienne','#16131c','Du verre noir. Quelque chose a fondu ici, il y a longtemps.'],['Magma figé','#5a1d0c','Les sondes renvoient une température impossible.'],['Noyau','#6a4a10','Le métal du noyau n\'est pas liquide. Il attend.']];
+const DEEP=['Le bruit en dessous se rapproche.','Les instruments indiquent une cavité. Elle n\'est pas naturelle.','Quelqu\'un a creusé ici avant toi.','Tu entends frapper. Depuis l\'autre côté.','Les parois sont gravées. Ce sont tes initiales.','La roche est tiède, comme une peau.','Le puits est plus profond que la planète. Les chiffres continuent.'];
+const lay=k=>k<LAY.length?{n:LAY[k][0],c:LAY[k][1],m:LAY[k][2]}:{n:'Strate inconnue '+(k-LAY.length+1),c:`hsl(${(k*47)%360} 25% ${14+(k%3)*4}%)`,m:DEEP[k-LAY.length]||((k-LAY.length)%5==0?'Strate inconnue '+(k-LAY.length+1)+'. Les chiffres continuent.':'')};
+
+// Bâtiments : listes fixes puis générées à l'infini
+const FB=[['Pelle',15,.5,'Un manche, une lame.'],['Pioche à vapeur',300,3,'Elle siffle à chaque coup.'],['Marteau-piqueur',6000,18,'Le bruit fait fuir les rats.'],['Foreuse',1.2e5,108,'Une tour de métal au-dessus du trou.'],['Tunnelier',2.4e6,650,'Il avale la roche sans s\'arrêter.'],['Foreuse thermique',4.8e7,3900,'Elle fond ce qu\'elle ne casse pas.'],['Lance à plasma',9.6e8,23000,'Une lumière blanche au fond du puits.'],['Foreuse à antimatière',1.9e10,1.4e5,'Elle ne creuse pas. Elle efface.']];
+const EB=[['Mineur',10,.3,'Un homme, une lampe, un panier.'],['Wagonnet',200,1.8,'Les rails descendent dans le noir.'],['Treuil',4000,10.8,'Une corde, un tambour, des bras.'],['Ascenseur',8e4,65,'La cage grince en remontant.'],['Convoyeur',1.6e6,390,'Un fleuve de pierres qui monte.'],['Raffinerie',3.2e7,2330,'Elle trie le précieux du reste.'],['Nanobots',6.4e8,14000,'Des milliards de petites mains.'],['Téléporteur de matière',1.3e10,84000,'Le minerai est en bas. Puis il est en haut.']];
+const gen=(L,i,pre)=>{if(i<L.length){const b=L[i];return{n:b[0],c:b[1],p:b[2],d:b[3]}}const j=i-L.length+1,b=L[L.length-1];return{n:pre+' Mk '+j,c:b[1]*Math.pow(20,j),p:b[2]*Math.pow(6,j),d:'Personne ne sait vraiment comment ça marche.'}};
+const fdef=i=>gen(FB,i,'Foreuse impossible'),edef=i=>gen(EB,i,'Extracteur impossible');
+const R=1.15;
+
+// Améliorations uniques
+const UP=[
+ {id:'gants',n:'Gants de cuir',c:40,d:'Clic ×2.',need:()=>s.maxD>=10},
+ {id:'lampe',n:'Lampes à huile',c:250,d:'Mineurs ×2.',need:()=>(s.e[0]||0)>=5},
+ {id:'rails',n:'Rails d\'acier',c:1500,d:'Wagonnets ×2.',need:()=>(s.e[1]||0)>=5},
+ {id:'dynamite',n:'Dynamite',c:3000,d:'Tout le forage ×2.',need:()=>s.maxD>=200},
+ {id:'meches',n:'Mèches trempées',c:25000,d:'Pioches et marteaux-piqueurs ×3.',need:()=>(s.f[2]||0)>=5},
+ {id:'tri',n:'Tri du minerai',c:60000,d:'Valeur du minerai ×1,5.',need:()=>s.maxD>=400},
+ {id:'elec',n:'Électricité',c:4e5,d:'Forage et extraction ×2.',need:()=>s.maxD>=600},
+ {id:'sonar',n:'Sonar géologique',c:3e6,d:'Dureté de la roche ÷2.',need:()=>s.maxD>=900},
+ {id:'fonderie',n:'Fonderie',c:3e7,d:'Valeur du minerai ×2.',need:()=>s.maxD>=1200},
+ {id:'ia',n:'Contremaître IA',c:5e8,d:'Forage et extraction ×2.',need:()=>s.maxD>=1600},
+ {id:'gravite',n:'Inverseur de gravité',c:2e10,d:'Ascenseurs et suivants ×3.',need:()=>s.maxD>=2100}];
+const engCost=()=>2e4*Math.pow(40,s.eng);
+
+let s;
+const fresh=h=>({ec:0,earned:0,all:h?h.all:0,depth:0,maxD:0,f:{},e:{},ups:{},eng:0,carnets:h?h.carnets:0,puits:h?h.puits:1,log:[],seen:h?h.seen:{},t:Date.now(),saved:0});
+
+// Calculs
+const K=()=>Math.floor(s.depth/100);
+const glob=()=>(s.ups.elec?2:1)*(s.ups.ia?2:1)*Math.pow(1.25,s.eng)*(1+.2*s.carnets);
+const val=k=>Math.pow(1.3,k)*(s.ups.tri?1.5:1)*(s.ups.fonderie?2:1);
+const hard=k=>Math.pow(3.2,k)/(s.ups.sonar?2:1);
+const fm1=i=>(s.ups.dynamite?2:1)*((i==1||i==2)&&s.ups.meches?3:1)*glob();
+const em1=i=>(i==0&&s.ups.lampe?2:1)*(i==1&&s.ups.rails?2:1)*(i>=3&&s.ups.gravite?3:1)*glob();
+const F=()=>{let t=0;for(const k in s.f)t+=s.f[k]*fdef(+k).p*fm1(+k);return t};
+const E=()=>{let t=0;for(const k in s.e)t+=s.e[k]*edef(+k).p*em1(+k);return t};
+const clickPow=()=>(s.ups.gants?2:1)*glob()+.03*(F()+E());
+const vis=(def,o,i)=>i==0||o[i]>0||def(i).c<=Math.max(s.all,s.earned)*.4;
+const count=(def,o)=>{let i=0;while(vis(def,o,i))i++;return i};
+const costN=(def,o,i,q)=>{const b=def(i).c*Math.pow(R,o[i]||0);return b*(Math.pow(R,q)-1)/(R-1)};
+const maxN=(def,o,i)=>{const b=def(i).c*Math.pow(R,o[i]||0);return Math.max(1,Math.floor(Math.log(s.ec*(R-1)/b+1)/Math.log(R)))};
+const presGain=()=>Math.floor(Math.pow(s.maxD/100,2)/4);
+
+// Avance le temps : forage strate par strate, extraction au taux de la strate courante
+const advance=dt=>{let f=F(),e=E(),n=0;
+ while(dt>1e-9&&n++<5000){const k=K(),rate=f/hard(k),toNext=(k+1)*100-s.depth,seg=rate>0?Math.min(dt,toNext/rate):dt;
+  const g=e*val(k)*seg;s.ec+=g;s.earned+=g;s.all+=g;
+  s.depth=rate>0&&seg<dt?(k+1)*100:s.depth+rate*seg;dt-=seg}
+ if(s.depth>s.maxD)s.maxD=s.depth};
+
+// Sauvegarde locale + en ligne
+const load=()=>{try{const r=JSON.parse(localStorage.getItem('puits-v2'));if(r&&typeof r.ec=='number')return r}catch(e){}return null};
+const save=()=>{s.t=s.saved=Date.now();try{localStorage.setItem('puits-v2',JSON.stringify(s))}catch(e){}};
+let cloud=null,busy=false,lastJ='',lastT=0;
+const cloudSave=async force=>{if(!cloud||busy||(document.hidden&&force!==true))return;save();const j=JSON.stringify(s);if(j==lastJ)return;busy=true;try{await cloud.set({j,t:s.saved});lastJ=j;lastT=s.saved}catch(e){}busy=false};
+const cloudPull=async()=>{if(!cloud)return;try{const sn=await cloud.get(),d=sn.exists&&sn.data();if(d&&typeof d.j=='string'&&(d.t||0)>lastT){lastT=d.t;restore(JSON.parse(d.j));log('Partie récupérée depuis ton autre appareil.')}}catch(e){}};
+
+const log=t=>{s.log.unshift(t);s.log.length=Math.min(s.log.length,30);drawLog()};
+const drawLog=()=>{$('log').innerHTML=s.log.map(()=>'<li></li>').join('');[...$('log').children].forEach((li,i)=>li.textContent=s.log[i])};
+const once=(k,t)=>{if(!s.seen[k]){s.seen[k]=1;log(t)}};
+
+// Listes d'achat (reconstruites seulement si la structure change)
+let mult='1',sig='';
+const qty=(def,o,i)=>mult=='max'?maxN(def,o,i):+mult;
+const item=(kind,i)=>`<button class="it" data-k="${kind}" data-i="${i}"><span class="n"></span><span class="c"></span><span class="d"></span></button>`;
+const renderLists=()=>{
+ const nf=count(fdef,s.f),ne=count(edef,s.e),ups=UP.filter(u=>!s.ups[u.id]&&u.need()),eng=s.earned>=5000;
+ const k=[nf,ne,ups.map(u=>u.id).join(),eng,s.eng].join('|');if(k==sig)return;sig=k;
+ $('fl').innerHTML=Array.from({length:nf},(_,i)=>item('f',i)).join('');
+ $('el').innerHTML=Array.from({length:ne},(_,i)=>item('e',i)).join('');
+ $('ul').innerHTML=ups.map(u=>`<button class="it" data-k="u" data-i="${u.id}"><span class="n"></span><span class="c">${fmt(u.c)} é</span><span class="d"></span></button>`).join('')+(eng?item('r',0):'');
+ for(const el of $('ul').querySelectorAll('[data-k=u]')){const u=UP.find(x=>x.id==el.dataset.i);el.querySelector('.n').textContent=u.n;el.querySelector('.d').textContent=u.d}
+ const r=$('ul').querySelector('[data-k=r]');if(r){r.querySelector('.n').textContent='Ingénierie '+(s.eng+1);r.querySelector('.d').textContent='Forage et extraction ×1,25. Sans fin.'}
+ $('ewrap').classList.toggle('hide',s.maxD<3&&!s.e[0]);$('uwrap').classList.toggle('hide',!ups.length&&!eng);
+};
+const setT=(el,t)=>{if(el.textContent!==t)el.textContent=t};
+const updList=(box,def,o,m1)=>{let best=null,bv=Infinity;
+ for(const el of box.children){const i=+el.dataset.i,d=def(i),q=qty(def,o,i),c=costN(def,o,i,q),one=costN(def,o,i,1),g=d.p*m1(i),ratio=one/g;
+  setT(el.querySelector('.n'),d.n+' ('+(o[i]||0)+')');setT(el.querySelector('.c'),(q>1?q+'× ':'')+fmt(c)+' é');
+  setT(el.querySelector('.d'),'+'+fmt(g)+' chacun · '+fmt(ratio)+' é par unité');el.disabled=s.ec<c;
+  if(ratio<bv){bv=ratio;best=el}}
+ for(const el of box.children)el.classList.toggle('best',el==best&&box.children.length>1)};
+const updateLists=()=>{updList($('fl'),fdef,s.f,fm1);updList($('el'),edef,s.e,em1);
+ for(const el of $('ul').children){if(el.dataset.k=='u')el.disabled=s.ec<UP.find(x=>x.id==el.dataset.i).c;else{el.querySelector('.c').textContent=fmt(engCost())+' é';el.disabled=s.ec<engCost()}}};
+
+// Coupe du puits : 120 px par strate
+let bandsK=-1;
+const drawShaft=()=>{const k=K();
+ if(k!=bandsK){bandsK=k;$('bands').innerHTML=Array.from({length:k+4},(_,i)=>`<div class="band" style="top:${60+i*120}px;background:${lay(i).c}"><span></span><em></em></div>`).join('');
+  [...$('bands').children].forEach((b,i)=>{b.querySelector('span').textContent=(i*100)+' m · '+lay(i).n;b.querySelector('em').textContent='×'+fmt(val(i))})}
+ const px=s.depth*1.2,H=$('shaft').clientHeight||460;
+ $('hole').style.height=px+'px';$('drill').style.top=(60+px-4)+'px';
+ $('strata').style.transform=`translateY(${Math.min(0,H*.62-60-px)}px)`;
+ $('dlabel').textContent=fm(s.depth)};
+
+const stats=()=>{const k=K(),f=F(),e=E(),rate=f/hard(k),toNext=(k+1)*100-s.depth;
+ const rows=[['Profondeur','a',fm(s.depth)],['Strate','',lay(k).n],['Écus','o',fmt(s.ec)+' é'],['Valeur du minerai','',fmt(val(k))+' é']];
+ if(f>0)rows.push(['Vitesse de forage','',fmt(rate)+' m/s']);
+ if(f>0)rows.push(['Prochaine strate','',rate>0?(toNext/rate<3600?Math.ceil(toNext/rate)+' s':'> 1 h'):'—']);
+ if(e>0)rows.push(['Revenu','o',fmt(e*val(k))+' é/s']);
+ if(s.carnets)rows.push(['Carnets de forage','a',s.carnets+' (+'+s.carnets*20+' %)']);
+ $('stats').innerHTML=rows.map(r=>`<span></span><b class="${r[1]}"></b>`).join('');
+ const c=$('stats').children;rows.forEach((r,i)=>{c[i*2].textContent=r[0];c[i*2+1].textContent=r[2]})};
+
+const story=()=>{for(let i=0;i<=K();i++){const m=lay(i).m;if(m)once('L'+i,m)}
+ if(s.maxD>=800)once('pres','Les anciens disent qu\'un puits scellé n\'oublie rien de ce qu\'il a appris.')};
+const AMB=[['Un caillou tombe dans le noir. On ne l\'entend pas toucher le fond.','Un mineur chante pour se donner du courage.','Le vent siffle dans le puits.'],['Le puits gronde.','Les lampes vacillent sans raison.','Un mineur jure avoir vu une lumière en bas.'],['Quelque chose a répondu à l\'écho.','Les rats sont remontés. Tous.','La roche est chaude au toucher.']];
+
+// Actions
+$('dig').onclick=()=>{const p=clickPow(),k=K();s.depth+=p/hard(k);const g=p*val(k);s.ec+=g;s.earned+=g;s.all+=g;if(s.depth>s.maxD)s.maxD=s.depth;tick(0)};
+$('mult').onclick=e=>{const b=e.target.closest('button');if(!b)return;mult=b.dataset.m;[...$('mult').children].forEach(x=>x.classList.toggle('sel',x==b));updateLists()};
+// Achat : on retient QUEL achat a été pressé (type + numéro), pas l'élément du DOM,
+// donc un bouton redessiné ou décalé entre l'appui et le relâchement ne fait plus rater l'achat
+let press=null;
+const keyOf=el=>el&&el.dataset.k+':'+el.dataset.i;
+const down=e=>{if(e.button!==0)return;const el=e.target.closest('button[data-k]');press=el?{k:keyOf(el),x:e.clientX,y:e.clientY}:null};
+const up=e=>{if(!press)return;const p=press;press=null;
+ if(Math.abs(e.clientX-p.x)>12||Math.abs(e.clientY-p.y)>12)return; // c'était un défilement
+ const el=document.querySelector(`button[data-k="${p.k.split(':')[0]}"][data-i="${p.k.split(':')[1]}"]`);if(el)doBuy(el)};
+const key=e=>{if(e.detail===0){const el=e.target.closest('button[data-k]');if(el)doBuy(el)}}; // clavier (Entrée/Espace)
+const doBuy=el=>{if(el.disabled)return;const k=el.dataset.k,i=el.dataset.i;
+ if(k=='f'||k=='e'){const def=k=='f'?fdef:edef,o=s[k],q=qty(def,o,+i),c=costN(def,o,+i,q);if(s.ec<c)return;s.ec-=c;o[i]=(o[i]||0)+q}
+ else if(k=='u'){const u=UP.find(x=>x.id==i);if(s.ec<u.c)return;s.ec-=u.c;s.ups[u.id]=1;log(u.n+'. '+u.d)}
+ else{const c=engCost();if(s.ec<c)return;s.ec-=c;s.eng++;log('Ingénierie '+s.eng+'. Les plans changent encore.')}
+ sig='';tick(0)};
+for(const id of['fl','el','ul']){$(id).addEventListener('pointerdown',down);$(id).addEventListener('click',key)}
+addEventListener('pointerup',up);addEventListener('pointercancel',()=>press=null);
+$('presbtn').onclick=()=>{const g=presGain();if(g<1)return;s=fresh({all:s.all,carnets:s.carnets+g,puits:s.puits+1,seen:s.seen});sig='';bandsK=-1;
+ log('Puits n° '+s.puits+'. Tu as emporté tes carnets. La terre est meuble, ici aussi.');save();cloudSave(true);tick(0)};
+$('reset').onclick=()=>$('confirm').classList.remove('hide');
+$('no').onclick=()=>$('confirm').classList.add('hide');
+$('yes').onclick=()=>{try{localStorage.removeItem('puits-v2')}catch(e){}s=fresh();sig='';bandsK=-1;$('confirm').classList.add('hide');log('Un terrain vague. Une pelle. Rien d\'autre.');cloudSave(true);tick(0)};
+
+// Boucle
+let amb=0,shT=0;
+function tick(dt){
+ if(dt>0)advance(dt);
+ story();renderLists();updateLists();stats();
+ if((shT-=dt)<=0||dt==0){shT=.3;drawShaft()}
+ const g=presGain();$('pres').classList.toggle('hide',s.maxD<800);
+ $('prestxt').textContent='Sceller ce puits rapporte '+g+' carnet'+(g>1?'s':'')+' de forage (+20 % forage et extraction chacun, pour toujours). Les carnets viennent de ta profondeur maximale : ils augmentent vite en descendant.';
+ $('puitsno').textContent='Puits n° '+s.puits;
+ if(F()+E()>0&&(amb+=dt)>50){amb=0;const a=AMB[Math.min(2,Math.floor(K()/5))];log(a[Math.floor(Math.random()*a.length)])}
+}
+const restore=r=>{s=Object.assign(fresh(),r);sig='';bandsK=-1;drawLog();
+ const off=Math.max(0,Math.min((Date.now()-s.t)/1000,8*3600)),before=s.ec,d0=s.depth;
+ if(off>5&&F()+E()>0){advance(off);log('Pendant ton absence : +'+fmt(s.ec-before)+' é, '+fm(s.depth-d0)+' creusés.')}tick(0)};
+
+const loc=load(),locSaved=loc&&loc.saved||0;
+s=fresh();
+if(loc)restore(loc);else{log('Un terrain vague. Une pelle. Rien d\'autre.');log('On dit qu\'il y a quelque chose, tout en bas.')}
+(async()=>{try{
+ if(typeof claude==='undefined'){$('savenote').textContent='Partie sauvegardée dans ce navigateur.';return}
+ const db=await claude.use('db'),u=await claude.use('user');if(!db||!u){$('savenote').textContent='Partie sauvegardée dans ce navigateur.';return}
+ const ref=db.collection('data/users/'+(await u.id())).doc('puits-v2'),sn=await ref.get();
+ if(sn.exists){const d=sn.data();if(d&&typeof d.j=='string'&&(d.t||0)>locSaved){restore(JSON.parse(d.j));log('Partie récupérée depuis ton autre appareil.')}lastT=Math.max(lastT,d&&d.t||0)}
+ cloud=ref;$('savenote').textContent='Sauvegarde en ligne active.';cloudSave();
+}catch(e){$('savenote').textContent='Partie sauvegardée dans ce navigateur.'}})();
+let last=performance.now();
+setInterval(()=>{const n=performance.now();tick((n-last)/1000);last=n},100);
+setInterval(save,5000);setInterval(cloudSave,15000);
+addEventListener('visibilitychange',()=>{if(document.hidden)cloudSave(true);else cloudPull()});
+addEventListener('pagehide',()=>cloudSave(true));
+addEventListener('resize',drawShaft);
+tick(0);
+}
+</script>
+</body>
+</html>

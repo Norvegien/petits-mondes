@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Le Champ</title>
+<meta name="claude:search" content="Un jeu incrémental (idle game) de ferme en texte, dans l'esprit de Universal Paperclips et A Dark Room, avec sauvegarde en ligne. On récolte du blé à la main, on le vend, puis on achète parcelles, fermiers, tracteurs et mondes agricoles dont le coût grimpe à l'infini. Champ illustré qui se remplit, journal narratif, améliorations, recherche sans fin et prestige par saisons.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sobre, lent, un peu mélancolique — un carnet de fermier au fil des saisons
+   IDEA: un registre agricole tenu à la main, colonnes de comptes et journal de bord
+   PICTURE: le champ lui-même, une grille de parcelles qui se remplit d'épis selon ce que tu possèdes
+   COLOUR and TYPE: terre sombre, blé doré, vert de pousse ; Courier Prime partout
+   LAYOUT: journal + récolte à gauche, champ et stocks au centre, achats à droite ; empilé sur mobile */
+:root{color-scheme:light dark;--bg:light-dark(#f4ecd6,#16120b);--ink:light-dark(#2a2112,#eee0bb);--mut:light-dark(#7a6a4a,#9a8a66);--gold:light-dark(#9c6a08,#e3b23c);--grn:light-dark(#3f7a28,#86bb5e);--line:light-dark(#d9c9a0,#3a3020);--card:light-dark(#fbf6e8,#1f190f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Courier Prime",ui-monospace,monospace;overflow-x:clip}
+button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--ink);padding:10px 14px;min-height:44px;cursor:pointer;text-align:left}
+button:hover:not(:disabled){background:var(--ink);color:var(--bg)}
+button:disabled{opacity:.38;cursor:default;border-style:dashed}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+h2{font-size:13px;font-weight:700;color:var(--mut);margin:0 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(18px,3vw,40px) max(4vw,14px)}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 20px;margin-bottom:22px}
+header h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0}
+header p{margin:0;color:var(--mut)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr);gap:28px}
+@media(max-width:980px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.col3{grid-column:1/-1}}
+@media(max-width:600px){.grid{grid-template-columns:minmax(0,1fr)}.col2{order:-1}}
+.big{width:100%;font-size:20px;font-weight:700;padding:16px;text-align:center;border-width:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.row button{flex:1;text-align:center}
+#log{list-style:none;margin:18px 0 0;padding:0;max-height:360px;overflow:hidden;mask-image:linear-gradient(#000 60%,transparent)}
+#log li{padding:3px 0;font-size:15px}#log li:first-child{font-weight:700}
+.field{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px;aspect-ratio:12/8;background:light-dark(#8a6a3a,#2b2114);padding:6px;border:2px solid var(--ink)}
+.cell{background:light-dark(#a7834c,#3a2c18);position:relative;overflow:hidden}
+.cell.on::after{content:"";position:absolute;inset:18% 12% 0;background:repeating-linear-gradient(90deg,var(--c) 0 2px,transparent 2px 6px);transform-origin:bottom;animation:sway 3.2s ease-in-out infinite alternate;animation-delay:var(--d)}
+.cell.on::before{content:"";position:absolute;left:12%;right:12%;top:8%;height:22%;background:radial-gradient(circle,var(--c) 30%,transparent 32%) 0 0/6px 6px}
+@keyframes sway{from{transform:skewX(-6deg)}to{transform:skewX(6deg)}}
+.cap{font-size:13px;color:var(--mut);margin:6px 0 18px}
+.stats{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;font-size:17px}
+.stats b{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.stats .g{color:var(--gold)}.stats .v{color:var(--grn)}
+.list{display:grid;gap:6px;margin-bottom:22px}
+.it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;width:100%}
+.it .n{font-weight:700}.it .c{white-space:nowrap;text-align:right}.it .d{grid-column:1/-1;font-size:13px;color:var(--mut)}
+.it:hover:not(:disabled) .d{color:inherit}
+.mult{display:flex;gap:6px;margin-bottom:10px}.mult button{flex:1;text-align:center;padding:6px;min-height:36px;font-size:14px}
+.mult button.sel{background:var(--ink);color:var(--bg)}
+.pres{border:2px solid var(--gold);padding:14px;margin-bottom:22px}
+.pres p{margin:0 0 10px;font-size:14px}
+.hide{display:none!important}
+footer{margin-top:30px;font-size:13px;color:var(--mut);display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+footer button{padding:6px 10px;min-height:36px;font-size:13px}
+</style>
+<div class="wrap">
+<a href="../" style="display:inline-block;font-size:13px;color:inherit;opacity:.65;margin-bottom:10px;text-decoration:none">← Petits Mondes</a>
+<header><h1>Le Champ</h1><p id="saison">Saison 1</p></header>
+<div class="grid">
+ <section class="col1">
+  <button class="big" id="harvest">Récolter le blé</button>
+  <div class="row" id="sellrow"><button id="sell" class="hide">Vendre tout le blé</button></div>
+  <ul id="log"></ul>
+ </section>
+ <section class="col2">
+  <div class="field" id="field" aria-label="Ton champ"></div>
+  <p class="cap" id="fcap">Un carré de terre sèche.</p>
+  <h2>Réserves</h2>
+  <div class="stats" id="stats"></div>
+ </section>
+ <section class="col3">
+  <div class="pres hide" id="pres"><h2>Nouvelle saison</h2><p id="prestxt"></p><button id="presbtn" class="big" style="font-size:16px">Laisser la terre en jachère</button></div>
+  <div id="bwrap" class="hide"><h2>Exploitation</h2>
+   <div class="mult" id="mult"><button data-m="1" class="sel">x1</button><button data-m="10">x10</button><button data-m="max">max</button></div>
+   <div class="list" id="blds"></div></div>
+  <div id="uwrap" class="hide"><h2>Améliorations</h2><div class="list" id="upgs"></div></div>
+ </section>
+</div>
+<footer><span id="savenote">Connexion à la sauvegarde…</span><button id="reset">Tout effacer</button><span id="confirm" class="hide">Sûr ? <button id="yes">Oui, effacer</button> <button id="no">Non</button></span></footer>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const SUF=['','k','M','Md','T','Qa','Qi','Sx','Sp','Oc','No','Dc'];
+const fmt=n=>{if(!isFinite(n))return'∞';if(n<1000)return n<10&&n%1?n.toFixed(1):Math.floor(n).toString();const e=Math.floor(Math.log10(n)/3);if(e<SUF.length)return(n/1000**e).toFixed(n/1000**e<100?2:1)+' '+SUF[e];return n.toExponential(2).replace('+','')};
+
+// Bâtiments : liste fixe puis génération infinie de "mondes"
+const BASE=[
+ {n:'Parcelle',c:10,p:.3,d:'Un bout de terre de plus.',m:'Tu retournes une parcelle voisine. Elle n\'appartenait à personne.'},
+ {n:'Fermier',c:60,p:2,d:'Quelqu\'un pour t\'aider.',m:'Un homme du village accepte de travailler pour quelques pièces.'},
+ {n:'Serre',c:400,p:9,d:'Le blé pousse même en hiver.',m:'Le verre retient la chaleur. Les saisons comptent moins.'},
+ {n:'Tracteur',c:2500,p:40,d:'Le bruit remplace le silence.',m:'Le moteur tousse, puis tourne. Le champ semble plus petit.'},
+ {n:'Moissonneuse',c:18000,p:180,d:'Récolte en continu.',m:'Plus personne ne se baisse pour couper le blé.'},
+ {n:'Domaine',c:140000,p:900,d:'Tu rachètes les fermes voisines.',m:'Les voisins vendent. Ils n\'avaient pas vraiment le choix.'},
+ {n:'Coopérative',c:1.2e6,p:5000,d:'Toute la région travaille pour toi.',m:'La coopérative vote. Ton nom est le seul sur le bulletin.'},
+ {n:'Essaim de drones',c:1.1e7,p:28000,d:'Semis, arrosage, récolte. Sans pause.',m:'Le ciel bourdonne jour et nuit.'},
+ {n:'Laboratoire de semences',c:1.1e8,p:160000,d:'Un blé qui ne dort jamais.',m:'Le nouveau blé n\'a plus besoin de soleil. Ni de terre, bientôt.'},
+ {n:'Terraformeur',c:1.4e9,p:1e6,d:'Les déserts deviennent des champs.',m:'Le Sahara est jaune. Il l\'était déjà, mais pas de ce jaune-là.'},
+ {n:'Ferme orbitale',c:2e10,p:7e6,d:'Le blé en apesanteur.',m:'Vue d\'en haut, la Terre est dorée.'}];
+const ROM=['','I','II','III','IV','V','VI','VII','VIII','IX','X'];
+const bdef=i=>{if(i<BASE.length)return BASE[i];const k=i-BASE.length+1;return{n:'Monde agricole '+(k<=10?ROM[k]:'#'+k),c:2e10*Math.pow(16,k),p:7e6*Math.pow(7.5,k),d:'Une planète de plus, couverte de blé.',m:k==1?'Il n\'y avait plus de place ici. Alors tu es parti.':'Monde '+k+' ensemencé. Il en reste d\'autres.'}};
+const R=1.15;
+const costN=(i,k)=>{const b=bdef(i).c*Math.pow(R,s.b[i]||0);return b*(Math.pow(R,k)-1)/(R-1)};
+const maxN=i=>{const b=bdef(i).c*Math.pow(R,s.b[i]||0);return Math.max(0,Math.floor(Math.log(s.pieces*(R-1)/b+1)/Math.log(R)))};
+
+// Améliorations uniques + recherche infinie
+const UP=[
+ {id:'faucille',n:'Faucille',c:25,d:'Récolte manuelle x2.',need:()=>s.tot>=15,m:'La lame est rouillée, mais elle coupe.'},
+ {id:'engrais',n:'Engrais',c:150,d:'Parcelles x2.',need:()=>(s.b[0]||0)>=5,m:'Le sol noircit. Le blé monte plus vite.'},
+ {id:'marchand',n:'Marchand ambulant',c:400,d:'Vend le blé automatiquement.',need:()=>s.tot>=300,m:'Un marchand passe chaque matin. Il ne négocie pas.'},
+ {id:'bottes',n:'Bonnes bottes',c:900,d:'Fermiers x2.',need:()=>(s.b[1]||0)>=5,m:'Les fermiers se plaignent moins.'},
+ {id:'faux',n:'Faux',c:2000,d:'Récolte manuelle x5, +2 % de la production par clic.',need:()=>s.ups.faucille,m:'Un geste large. Le blé tombe en rangées.'},
+ {id:'moulin',n:'Moulin',c:5000,d:'Prix de vente x2 (farine).',need:()=>s.tot>=3000,m:'La farine se vend mieux que le grain.'},
+ {id:'irrigation',n:'Irrigation',c:12000,d:'Toute la production x1,5.',need:()=>s.tot>=8000,m:'La rivière change de lit.'},
+ {id:'gps',n:'Guidage GPS',c:80000,d:'Tracteurs et moissonneuses x3.',need:()=>(s.b[3]||0)>=5,m:'Les machines n\'ont plus besoin de conducteur.'},
+ {id:'bourse',n:'Contrats à terme',c:4e5,d:'Prix de vente x2.',need:()=>s.tot>=2e5,m:'Tu vends le blé avant qu\'il ne pousse.'},
+ {id:'genetique',n:'Génome optimisé',c:5e6,d:'Toute la production x2.',need:()=>(s.b[7]||0)>=1,m:'Chaque épi porte deux fois plus de grains.'},
+ {id:'logistique',n:'Logistique mondiale',c:2e8,d:'Prix de vente x3.',need:()=>(s.b[8]||0)>=1,m:'Chaque ville du monde mange ton pain.'}];
+const resCost=()=>2e4*Math.pow(9,s.res);
+
+let s;
+const fresh=h=>({ble:0,pieces:0,tot:0,b:{},ups:{},res:0,heritage:h?h.heritage:0,saison:h?h.saison:1,all:h?h.all:0,log:[],seen:{},t:Date.now()});
+const load=()=>{try{const r=JSON.parse(localStorage.getItem('champ-v1'));if(r&&typeof r.ble=='number')return Object.assign(fresh(),r)}catch(e){}return null};
+const save=()=>{s.t=s.saved=Date.now();try{localStorage.setItem('champ-v1',JSON.stringify(s))}catch(e){}};
+// Sauvegarde en ligne (liée à ton compte Claude)
+let cloud=null,cloudBusy=false,lastCloud='';
+let lastT=0; // date de la dernière version en ligne connue de cet appareil
+// N'écrit que si la page est visible (sauf à la fermeture) : un onglet oublié n'écrase plus l'autre appareil
+const cloudSave=async force=>{if(!cloud||cloudBusy||(document.hidden&&force!==true))return;save();const j=JSON.stringify(s);if(j==lastCloud)return;cloudBusy=true;try{await cloud.set({j,t:s.saved});lastCloud=j;lastT=s.saved}catch(e){}cloudBusy=false};
+// Au retour sur la page : récupère la version en ligne si un autre appareil a joué entre-temps
+const cloudPull=async()=>{if(!cloud)return;try{const snap=await cloud.get();const d=snap.exists&&snap.data();if(d&&typeof d.j=='string'&&(d.t||0)>lastT){lastT=d.t;restore(JSON.parse(d.j));log('Partie récupérée depuis ton autre appareil.')}}catch(e){}};
+
+const log=t=>{s.log.unshift(t);s.log.length=Math.min(s.log.length,30);$('log').innerHTML=s.log.map(x=>'<li></li>').join('');[...$('log').children].forEach((li,i)=>li.textContent=s.log[i])};
+const once=(k,t)=>{if(!s.seen[k]){s.seen[k]=1;log(t)}};
+
+// Production et prix
+const herMult=()=>1+.25*s.heritage; // +25 % par point d'héritage
+const allMult=()=>(s.ups.irrigation?1.5:1)*(s.ups.genetique?2:1)*Math.pow(1.25,s.res)*herMult();
+const bMult=i=>(i==0&&s.ups.engrais?2:1)*(i==1&&s.ups.bottes?2:1)*((i==3||i==4)&&s.ups.gps?3:1);
+const prodOf=i=>(s.b[i]||0)*bdef(i).p*bMult(i)*allMult();
+const nb=()=>{let i=0;while(s.b[i]>0||bdef(i).c<=Math.max(s.all,s.tot)*0.5||i==0)i++;return i}; // nb de bâtiments visibles
+const prod=()=>{let p=0;for(const k in s.b)p+=prodOf(+k);return p};
+const price=()=>.1*(s.ups.moulin?2:1)*(s.ups.bourse?2:1)*(s.ups.logistique?3:1);
+const clickVal=()=>(s.ups.faucille?2:1)*(s.ups.faux?5:1)*herMult()+(s.ups.faux?prod()*.02:0);
+const presGain=()=>Math.floor(Math.sqrt(s.tot/1e6));
+
+// Rendu des listes (reconstruit seulement si la structure change)
+let mult='1',sig='';
+const renderLists=()=>{
+ const n=nb(),ups=UP.filter(u=>!s.ups[u.id]&&u.need()),showRes=s.tot>=1e4;
+ const k=n+'|'+ups.map(u=>u.id).join()+'|'+showRes+'|'+s.res;
+ if(k==sig)return;sig=k;
+ $('blds').innerHTML=Array.from({length:n},(_,i)=>`<button class="it" data-b="${i}"><span class="n"></span><span class="c"></span><span class="d"></span></button>`).join('');
+ [...$('blds').children].forEach((el,i)=>{el.querySelector('.d').textContent=bdef(i).d+' +'+fmt(bdef(i).p*bMult(i)*allMult())+' blé/s chacun'});
+ $('upgs').innerHTML=ups.map(u=>`<button class="it" data-u="${u.id}"><span class="n"></span><span class="c">${fmt(u.c)} ¤</span><span class="d"></span></button>`).join('')+(showRes?`<button class="it" data-r="1"><span class="n">Recherche agronomique ${s.res+1}</span><span class="c"></span><span class="d">Toute la production x1,25. Sans fin.</span></button>`:'');
+ [...$('upgs').querySelectorAll('[data-u]')].forEach(el=>{const u=UP.find(x=>x.id==el.dataset.u);el.querySelector('.n').textContent=u.n;el.querySelector('.d').textContent=u.d});
+ $('bwrap').classList.toggle('hide',s.tot<5&&!s.b[0]);$('uwrap').classList.toggle('hide',!ups.length&&!showRes);
+};
+const qty=i=>mult=='max'?Math.max(1,maxN(i)):+mult;
+const updateLists=()=>{
+ for(const el of $('blds').children){const i=+el.dataset.b,q=qty(i),c=costN(i,q);
+  el.querySelector('.n').textContent=bdef(i).n+' ('+(s.b[i]||0)+')';el.querySelector('.c').textContent=(q>1?q+'× ':'')+fmt(c)+' ¤';el.disabled=s.pieces<c}
+ for(const el of $('upgs').children){if(el.dataset.u){el.disabled=s.pieces<UP.find(x=>x.id==el.dataset.u).c}else{el.querySelector('.c').textContent=fmt(resCost())+' ¤';el.disabled=s.pieces<resCost()}}
+};
+
+// Le champ dessiné : chaque case = des bâtiments, couleur selon le palier
+const COL=['#c9a23a','#d7b446','#9cc35a','#e0b03c','#e8c35a','#b8d27a','#f0cf6a','#7fc9b0','#c7e07a','#f3a85a','#a9b8ff'];
+const renderField=()=>{
+ const owned=[];for(let i=0;i<nb();i++)if(s.b[i])owned.push([i,s.b[i]]);
+ const total=owned.reduce((a,x)=>a+x[1],0),per=Math.max(1,Math.ceil(total/96));
+ const cells=[];for(const[i,c]of owned)for(let j=0;j<Math.ceil(c/per)&&cells.length<96;j++)cells.push(i);
+ const f=$('field');if(f.children.length!=96)f.innerHTML='<div class="cell"></div>'.repeat(96);
+ [...f.children].forEach((el,j)=>{const t=cells[j];el.className='cell'+(t!==undefined?' on':'');if(t!==undefined){el.style.setProperty('--c',COL[t%COL.length]);el.style.setProperty('--d',(-(j*0.37)%3)+'s')}});
+ $('fcap').textContent=total?total+' bâtiments'+(per>1?' — une case pour '+per:'')+'.':'Un carré de terre sèche.';
+};
+
+const stats=()=>{
+ const p=prod(),rows=[['Blé','g',fmt(s.ble)],['Pièces','v',fmt(s.pieces)+' ¤']];
+ if(p>0)rows.push(['Production','',fmt(p)+' /s']);
+ if(s.seen.sold)rows.push(['Prix du blé','',fmt(price())+' ¤']);
+ if(s.heritage)rows.push(['Héritage','g',s.heritage+' (+'+s.heritage*25+' %)']);
+ rows.push(['Récolté cette saison','',fmt(s.tot)]);
+ $('stats').innerHTML=rows.map(r=>`<span></span><b class="${r[1]}"></b>`).join('');
+ const k=$('stats').children;rows.forEach((r,i)=>{k[i*2].textContent=r[0];k[i*2+1].textContent=r[2]});
+};
+
+// Histoire
+const story=()=>{
+ if(s.tot>=1)once('a','Le sol est sec. Le blé pousse quand même.');
+ if(s.tot>=10)once('b','Assez de blé pour en vendre un peu.');
+ if(s.pieces>=10)once('c','Avec ces pièces, tu pourrais cultiver plus.');
+ for(let i=0;i<nb();i++)if(s.b[i])once('b'+i,bdef(i).m);
+ if(s.tot>=1e6)once('p','La terre est fatiguée. Elle a besoin de repos.');
+ $('sell').classList.toggle('hide',s.tot<10||!!s.ups.marchand);
+};
+
+const ambient=['Un corbeau se pose sur la clôture.','Le vent fait onduler le blé.','Il a plu cette nuit.','Quelqu\'un parle de toi au village.','Le prix du pain a encore baissé.','Les anciens disent qu\'il y avait une forêt ici.'];
+
+// Actions
+$('harvest').onclick=()=>{const v=clickVal();s.ble+=v;s.tot+=v;s.all+=v;tick(0)};
+$('sell').onclick=()=>{if(s.ble<1)return;s.pieces+=s.ble*price();s.ble=0;once('sold','Le marchand compte les pièces deux fois.');tick(0)};
+$('mult').onclick=e=>{const b=e.target.closest('button');if(!b)return;mult=b.dataset.m;[...$('mult').children].forEach(x=>x.classList.toggle('sel',x==b));updateLists()};
+$('blds').onclick=e=>{const el=e.target.closest('[data-b]');if(!el)return;const i=+el.dataset.b,q=qty(i),c=costN(i,q);if(s.pieces<c)return;s.pieces-=c;s.b[i]=(s.b[i]||0)+q;sig='';tick(0)};
+$('upgs').onclick=e=>{const el=e.target.closest('button');if(!el)return;
+ if(el.dataset.r){const c=resCost();if(s.pieces<c)return;s.pieces-=c;s.res++;log('Recherche '+s.res+' terminée. Le blé change encore.')}
+ else{const u=UP.find(x=>x.id==el.dataset.u);if(s.pieces<u.c)return;s.pieces-=u.c;s.ups[u.id]=1;log(u.m)}
+ sig='';tick(0)};
+$('presbtn').onclick=()=>{const g=presGain();if(g<1)return;const h={heritage:s.heritage+g,saison:s.saison+1,all:s.all};s=fresh(h);sig='';log('Saison '+s.saison+'. La terre a dormi. Elle se souvient de toi.');save();cloudSave(true);tick(0)};
+$('reset').onclick=()=>$('confirm').classList.remove('hide');
+$('no').onclick=()=>$('confirm').classList.add('hide');
+$('yes').onclick=()=>{try{localStorage.removeItem('champ-v1')}catch(e){}s=fresh();sig='';$('confirm').classList.add('hide');$('log').innerHTML='';log('Un carré de terre. Rien d\'autre.');cloudSave(true);tick(0)};
+
+// Boucle
+let fieldT=0,amb=0;
+function tick(dt){
+ const g=prod()*dt;s.ble+=g;s.tot+=g;s.all+=g;
+ if(s.ups.marchand&&s.ble>0){s.pieces+=s.ble*price();s.ble=0}
+ story();renderLists();updateLists();stats();
+ const pg=presGain();$('pres').classList.toggle('hide',s.tot<1e6);
+ $('prestxt').textContent='Recommencer à zéro pour '+pg+' point'+(pg>1?'s':'')+' d\'héritage (+25 % de production chacun, pour toujours).';
+ $('saison').textContent='Saison '+s.saison;
+ if((fieldT-=dt)<=0||dt==0){fieldT=1;renderField()}
+ if(prod()>0&&(amb+=dt)>45){amb=0;log(ambient[Math.floor(Math.random()*ambient.length)])}
+}
+
+const restore=r=>{s=Object.assign(fresh(),r);sig='';$('log').innerHTML='';const l=s.log;s.log=[];l.slice().reverse().forEach(log);
+ const off=Math.max(0,Math.min((Date.now()-s.t)/1000,8*3600)),g=prod()*off;
+ if(g>1){tick(off);log('Pendant ton absence, le champ a donné '+fmt(g)+' blé.')}tick(0)};
+const loc=load(),locSaved=loc&&loc.saved||0; // date de la sauvegarde locale AU CHARGEMENT
+s=fresh();
+if(loc)restore(loc);else log('Un carré de terre. Rien d\'autre.');
+(async()=>{try{
+ if(typeof claude==='undefined'){$('savenote').textContent='Partie sauvegardée dans ce navigateur.';return}
+ const db=await claude.use('db'),u=await claude.use('user');if(!db||!u){$('savenote').textContent='Partie sauvegardée dans ce navigateur.';return}
+ const ref=db.collection('data/users/'+(await u.id())).doc('partie');
+ const snap=await ref.get();
+ if(snap.exists){const d=snap.data();if(d&&typeof d.j=='string'&&(d.t||0)>locSaved){restore(JSON.parse(d.j));log('Partie récupérée depuis ton autre appareil.')}lastT=Math.max(lastT,d&&d.t||0)}
+ cloud=ref;$('savenote').textContent='Sauvegarde en ligne active.';cloudSave();
+}catch(e){$('savenote').textContent='Partie sauvegardée dans ce navigateur.'}})();
+setInterval(cloudSave,15000);
+addEventListener('visibilitychange',()=>{if(document.hidden)cloudSave(true);else cloudPull()});
+addEventListener('pagehide',()=>cloudSave(true));
+let last=performance.now();
+setInterval(()=>{const n=performance.now();tick((n-last)/1000);last=n},100);
+setInterval(save,5000);
+addEventListener('visibilitychange',save);
+tick(0);
+}
+</script>
+</body>
+</html>

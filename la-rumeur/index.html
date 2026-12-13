@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>La Rumeur</title>
+<meta name="claude:search" content="Un jeu incrémental (idle game) narratif : on lance une rumeur dans un village et on la fait se propager jusqu'au monde entier, puis au-delà. Le dilemme : plus on exagère, plus elle va vite, mais moins on y croit. Carte de points qui s'allument, version de la rumeur qui change selon l'exagération, canaux de diffusion, fausses preuves, légendes à chaque nouvelle rumeur, sauvegarde en ligne. Dans l'esprit d'Universal Paperclips.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@1,700&family=Public+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: chuchoté, malicieux, puis inquiétant quand la rumeur dépasse tout le monde
+   IDEA: une une de journal à sensation et la carte murale d'un enquêteur, points allumés là où l'on y croit
+   PICTURE: une carte de points qui s'allument depuis le centre, les sceptiques qui clignotent
+   COLOUR and TYPE: nuit d'encre, papier journal, ambre des croyants, rouge des gros titres ; Playfair Display italique + Public Sans
+   LAYOUT: carte et rumeur à gauche, réglages et relevés au centre, achats à droite ; empilé sur mobile */
+:root{color-scheme:light dark;--bg:light-dark(#f1ede4,#0d0c10);--ink:light-dark(#17151c,#ece7dc);--mut:light-dark(#6b6559,#8e8778);--glow:light-dark(#c27a00,#ffbe3d);--red:light-dark(#b3261e,#ff5a4e);--line:light-dark(#d4ccbd,#26232c);--card:light-dark(#faf7f0,#15141a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Public Sans",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);padding:10px 12px;min-height:44px;cursor:pointer;text-align:left;position:relative}
+button:hover:not(:disabled){border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
+h2{font-size:13px;font-weight:700;color:var(--mut);margin:0 0 8px;border-bottom:1px solid var(--line);padding-bottom:5px}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(16px,3vw,36px) max(4vw,14px)}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 20px;margin-bottom:18px;border-bottom:3px double var(--ink);padding-bottom:10px}
+header h1{font:italic 700 clamp(36px,5.5vw,54px)/1 "Playfair Display",Georgia,serif;margin:0}
+header p{margin:0;color:var(--mut)}
+.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr);gap:26px}
+@media(max-width:1000px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.c3{grid-column:1/-1}}
+@media(max-width:640px){.grid{grid-template-columns:minmax(0,1fr)}}
+.map{position:relative;aspect-ratio:4/3;background:#0b0a0e;border:1px solid var(--line)}
+.map canvas{position:absolute;inset:0;width:100%;height:100%}
+.zone{position:absolute;left:10px;top:8px;color:#ece7dc;font-size:13px;background:#0b0a0ecc;padding:2px 8px}
+.quote{font:italic 700 clamp(20px,2.4vw,26px)/1.25 "Playfair Display",Georgia,serif;margin:14px 0 4px;text-wrap:balance}
+.quote::before{content:"« "}.quote::after{content:" »"}
+.qsub{font-size:13px;color:var(--mut);margin:0 0 12px}
+.big{width:100%;font-weight:700;text-align:center;background:var(--ink);color:var(--bg);border:0}
+.big:hover:not(:disabled){filter:brightness(1.2)}
+#log{list-style:none;margin:14px 0 0;padding:0;max-height:250px;overflow:hidden;mask-image:linear-gradient(#000 55%,transparent)}
+#log li{padding:3px 0;font-size:15px}#log li:first-child{font-weight:700}
+</style>
+<div class="wrap">
+<a href="../" style="display:inline-block;font-size:13px;color:inherit;opacity:.65;margin-bottom:10px;text-decoration:none">← Petits Mondes</a>
+<header><h1>La Rumeur</h1><p id="runno">Première rumeur</p></header>
+<div class="grid">
+ <section class="c1">
+  <div class="map"><canvas id="cv" aria-label="Carte de la propagation"></canvas><span class="zone" id="zname">Village</span></div>
+  <p class="quote" id="quote"></p>
+  <p class="qsub" id="qsub">Version actuelle de la rumeur</p>
+  <button class="big" id="tell">Raconter la rumeur</button>
+  <ul id="log"></ul>
+ </section>
+<style>
+.stats{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;margin-bottom:14px}
+.stats b{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.stats .g{color:var(--glow)}.stats .r{color:var(--red)}
+.meter{height:10px;background:var(--line);margin:4px 0 14px;position:relative}
+.meter i{position:absolute;left:0;top:0;bottom:0;background:var(--glow);transition:width .3s}
+.meter u{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+.ex{margin:6px 0 16px}
+.ex .lab{display:flex;justify-content:space-between;font-size:13px;color:var(--mut)}
+.ex input{width:100%;height:34px;accent-color:var(--red)}
+.ex .opt{position:relative;height:14px;font-size:11px;color:var(--glow)}
+.ex .opt span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.exp{border:2px solid var(--glow);padding:12px;margin-bottom:16px}
+.exp p{margin:0 0 8px;font-size:14px}
+</style>
+ <section class="c2">
+  <h2>Exagération</h2>
+  <div class="ex"><div class="lab"><span>Vérité</span><b id="xval"></b><span>Délire</span></div><input type="range" id="x" min="0" max="100" step="1" aria-label="Exagération"><div class="opt" id="opt"></div></div>
+  <div class="stats" id="stats"></div>
+  <h2>Croyants dans la zone</h2>
+  <div class="meter" id="meter"><i></i><u style="left:50%"></u></div>
+  <div class="exp" id="exp"><p id="exptxt"></p><button class="big" id="expbtn">Étendre la rumeur</button></div>
+  <div class="exp hide" id="pres" style="border-color:var(--red)"><p id="prestxt"></p><button class="big" id="presbtn" style="background:var(--red)">Lancer une nouvelle rumeur</button></div>
+ </section>
+<style>
+.list{display:grid;gap:6px;margin-bottom:18px}
+.it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;width:100%;font-size:15px}
+.it .n{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.it .c{white-space:nowrap;font-variant-numeric:tabular-nums}
+.it .d{grid-column:1/-1;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it.best{box-shadow:inset 0 0 0 2px var(--glow),inset 6px 0 0 var(--glow)}
+.it.best::after{content:"meilleur";position:absolute;top:-8px;right:6px;background:var(--glow);color:#0d0c10;font-size:11px;line-height:16px;padding:0 5px;pointer-events:none}
+footer{margin-top:28px;font-size:13px;color:var(--mut);display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+footer button{padding:6px 10px;min-height:36px;font-size:13px}
+</style>
+ <section class="c3">
+  <h2>Canaux de diffusion</h2><div class="list" id="chl"></div>
+  <div id="upw" class="hide"><h2>Manigances</h2><div class="list" id="upl"></div></div>
+ </section>
+</div>
+<footer><span id="savenote">Connexion à la sauvegarde…</span><button id="reset">Tout effacer</button><span id="confirm" class="hide">Sûr ? <button id="yes">Oui, effacer</button> <button id="no">Non</button></span></footer>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const SUF=['','k','M','Md','T','Qa','Qi','Sx','Sp','Oc','No','Dc'];
+const fmt=n=>{if(!isFinite(n))return'∞';if(n<1000)return n<10&&n%1?n.toFixed(1).replace('.',','):Math.floor(n).toString();const e=Math.floor(Math.log10(n)/3);if(e<SUF.length)return(n/1000**e).toFixed(n/1000**e<100?2:1).replace('.',',')+' '+SUF[e];return n.toExponential(2).replace('+','')};
+const pct=v=>Math.round(v*100)+' %';
+
+// Zones : population, puis ×15 au-delà du monde
+const ZN=[['Village',200,'Au lavoir, on parle bas. Puis plus fort.'],['Bourg',3000,'Le marché du jeudi ne parle que de ça.'],['Ville',5e4,'Un journaliste local appelle. Il veut une source.'],['Région',8e5,'Les gendarmes ont fait un communiqué. Ça n\'a rien arrangé.'],['Pays',1.2e7,'Le ministre dément. Personne ne l\'écoute.'],['Continent',2e8,'Des pèlerins arrivent par cars entiers à l\'étang.'],['Monde',8e9,'Le monde entier y croit. Le maire, lui, ne dit plus rien.']];
+const BEYOND=['Diaspora orbitale','Système solaire','Bras de la galaxie','Galaxie','Amas local','Superamas'];
+const zone=z=>z<ZN.length?{n:ZN[z][0],N:ZN[z][1],m:ZN[z][2]}:{n:BEYOND[z-ZN.length]||'Univers '+(z-ZN.length-BEYOND.length+2),N:8e9*Math.pow(15,z-6),m:z==ZN.length?'La rumeur a quitté la Terre. Elle n\'avait plus personne à convaincre ici.':'Plus loin. Ils y croyaient déjà, on dirait. Ils attendaient qu\'on leur dise.'};
+// Versions de la rumeur selon l'exagération
+const VER=[[0,'Quelqu\'un a vu une lumière au-dessus de l\'étang.'],[.2,'Un objet lumineux a survolé l\'étang, sans un bruit.'],[.4,'Un engin s\'est posé près de l\'étang. On a retrouvé des traces brûlées.'],[.6,'Des extraterrestres ont enlevé le maire. Il est revenu changé.'],[.8,'Le maire EST un extraterrestre. Ils sont déjà parmi nous.'],[.95,'Nous sommes tous des extraterrestres. Le maire est le seul humain.']];
+
+// Canaux : coût, propagation (contacts/s par croyant)
+const CH=[['Commère',10,.01,'Elle connaît tout le monde.'],['Café du village',120,.06,'Le comptoir, première agence de presse.'],['Affiches',1500,.35,'Placardées la nuit, arrachées le jour.'],['Journal local',2e4,2,'Page 3, entre la météo et les mariages.'],['Radio',3e5,12,'Une émission de nuit, avec des appels d\'auditeurs.'],['Télévision',5e6,70,'Un reportage de 4 minutes au 20 h.'],['Réseaux sociaux',8e7,400,'Partagé avant d\'être lu.'],['Influenceurs',1.4e9,2400,'Ils y croient pour de l\'argent. Puis pour de vrai.'],['IA générative',2.5e10,14000,'Elle invente les détails que tu n\'avais pas.']];
+const chd=i=>{if(i<CH.length){const c=CH[i];return{n:c[0],c:c[1],b:c[2],d:c[3]}}const j=i-CH.length+1,c=CH[CH.length-1];return{n:'Réseau d\'échos Mk '+j,c:c[1]*Math.pow(18,j),b:c[2]*Math.pow(6,j),d:'Personne ne sait qui a branché ça.'}};
+const UP=[
+ {id:'voix',n:'Voix qui porte',c:40,d:'« Raconter » convainc 3× plus.',need:()=>s.earned>=15},
+ {id:'sondage',n:'Institut de sondage',c:3000,d:'Affiche l\'exagération idéale sur le curseur.',need:()=>s.z>=1},
+ {id:'repet',n:'Répétition',c:2e4,d:'Les croyants oublient 30 % moins vite.',need:()=>s.z>=2},
+ {id:'algo',n:'Algorithme de recommandation',c:5e6,d:'Tous les canaux ×2.',need:()=>s.z>=4},
+ {id:'deepfake',n:'Deepfakes',c:1e9,d:'L\'exagération coûte 2× moins de crédibilité.',need:()=>s.z>=5}];
+
+let s;
+const fresh=h=>({I:20,earned:0,B:1,z:0,maxZ:0,ch:{0:1},proof:0,mon:0,x:.2,ups:{},legend:h?h.legend:0,run:h?h.run:1,all:h?h.all:0,log:[],seen:h?h.seen:{},t:Date.now(),saved:0});
+
+// Modèle (identique à la simulation de calibrage)
+const N=()=>zone(s.z).N;
+const legM=()=>1+.2*s.legend;
+const forget=()=>.004*Math.pow(2.3,s.z)*(s.ups.repet?.7:1);
+const val=()=>Math.pow(2,s.z)*Math.pow(1.2,s.mon)*legM();
+const pen=()=>.9/(1+.3*s.proof)/(s.ups.deepfake?2:1);
+const cred=x=>Math.max(.02,1-pen()*x);
+const chM=()=>(s.ups.algo?2:1)*legM();
+const beta0=()=>{let t=0;for(const k in s.ch)t+=s.ch[k]*chd(+k).b;return t*chM()};
+const spread=x=>beta0()*(1+2*x);
+const eqFill=(x,b=beta0())=>{const c=cred(x),bb=b*(1+2*x)*c;return bb>0?Math.max(0,1-forget()/bb):0};
+const eqInc=(x,b)=>eqFill(x,b)*N()*cred(x)*.05*val();
+const bestX=b=>{let bv=-1,bx=0;for(let i=0;i<=100;i++){const v=eqInc(i/100,b);if(v>bv){bv=v;bx=i/100}}return bx};
+const income=()=>s.B*cred(s.x)*.05*val();
+const expCost=()=>2000*Math.pow(90,s.z);
+const proofCost=()=>50*Math.pow(4,s.proof),monCost=()=>100*Math.pow(6,s.mon);
+const presGain=()=>s.maxZ>=4?Math.pow(s.maxZ-2,2):0;
+// Croyants : solution exacte de la logistique (stable même pour une longue absence)
+const advance=dt=>{const b=spread(s.x),c=cred(s.x),f=forget(),n=N(),r=b*c-f;
+ if(r>0){const Kp=n*(1-f/(b*c));s.B=Kp/(1+(Kp/s.B-1)*Math.exp(-r*dt))}else s.B=Math.max(1,s.B*Math.exp(r*dt));
+ s.B=Math.min(n,Math.max(1,s.B));const g=income()*dt;s.I+=g;s.earned+=g;s.all+=g};
+
+// Journal
+const log=t=>{s.log.unshift(t);s.log.length=Math.min(s.log.length,30);drawLog()};
+const drawLog=()=>{$('log').innerHTML=s.log.map(()=>'<li></li>').join('');[...$('log').children].forEach((li,i)=>li.textContent=s.log[i])};
+const once=(k,t)=>{if(!s.seen[k]){s.seen[k]=1;log(t)}};
+
+// Sauvegarde locale + en ligne
+const load=()=>{try{const r=JSON.parse(localStorage.getItem('rumeur-v1'));if(r&&typeof r.I=='number')return r}catch(e){}return null};
+const save=()=>{s.t=s.saved=Date.now();try{localStorage.setItem('rumeur-v1',JSON.stringify(s))}catch(e){}};
+let cloud=null,busy=false,lastJ='',lastT=0;
+const cloudSave=async force=>{if(!cloud||busy||(document.hidden&&force!==true))return;save();const j=JSON.stringify(s);if(j==lastJ)return;busy=true;try{await cloud.set({j,t:s.saved});lastJ=j;lastT=s.saved}catch(e){}busy=false};
+const cloudPull=async()=>{if(!cloud)return;try{const sn=await cloud.get(),d=sn.exists&&sn.data();if(d&&typeof d.j=='string'&&(d.t||0)>lastT){lastT=d.t;restore(JSON.parse(d.j));log('Partie récupérée depuis ton autre appareil.')}}catch(e){}};
+
+// Listes d'achat
+let sig='';
+const btn=(k,i)=>`<button class="it" data-k="${k}" data-i="${i}"><span class="n"></span><span class="c"></span><span class="d"></span></button>`;
+const setT=(el,t)=>{if(el.textContent!==t)el.textContent=t};
+const visCh=i=>i==0||s.ch[i]>0||chd(i).c<=Math.max(s.earned,s.I)*.5;
+const renderLists=()=>{let n=0;while(visCh(n))n++;
+ const ups=UP.filter(u=>!s.ups[u.id]&&u.need()),showP=s.earned>=30,showM=s.earned>=60;
+ const k=[n,ups.map(u=>u.id).join(),showP,showM].join('|');if(k==sig)return;sig=k;
+ $('chl').innerHTML=Array.from({length:n},(_,i)=>btn('c',i)).join('');
+ $('upl').innerHTML=(showP?btn('p',0):'')+(showM?btn('m',0):'')+ups.map(u=>btn('u',u.id)).join('');
+ $('upw').classList.toggle('hide',!showP&&!ups.length)};
+const updLists=()=>{const box=$('chl'),cur=eqInc(s.x);let best=null,bv=Infinity;
+ for(const el of box.children){const i=+el.dataset.i,d=chd(i),c=d.c*Math.pow(1.15,s.ch[i]||0),db=d.b*chM();
+  setT(el.querySelector('.n'),d.n+' ('+(s.ch[i]||0)+')');setT(el.querySelector('.c'),fmt(c)+' ✦');
+  setT(el.querySelector('.d'),'+'+fmt(db)+' propagation · '+d.d);el.disabled=s.I<c;
+  const r=c/db;if(r<bv){bv=r;best=el}}
+ for(const el of box.children)el.classList.toggle('best',el==best&&box.children.length>1);
+ for(const el of $('upl').children){const k=el.dataset.k;let n,c,d;
+  if(k=='p'){c=proofCost();n='Fausses preuves '+(s.proof+1);d='L\'exagération coûte moins de crédibilité.'}
+  else if(k=='m'){c=monCost();n='Produits dérivés '+(s.mon+1);d='Chaque croyant rapporte ×1,2.'}
+  else{const u=UP.find(x=>x.id==el.dataset.i);c=u.c;n=u.n;d=u.d}
+  setT(el.querySelector('.n'),n);setT(el.querySelector('.c'),fmt(c)+' ✦');setT(el.querySelector('.d'),d);el.disabled=s.I<c}};
+
+// Achats (au relâchement, retrouvés par type + numéro)
+const doBuy=el=>{if(el.disabled)return;const k=el.dataset.k,i=el.dataset.i;let c;
+ if(k=='c'){c=chd(+i).c*Math.pow(1.15,s.ch[i]||0);if(s.I<c)return;s.I-=c;s.ch[i]=(s.ch[i]||0)+1;if(s.ch[i]==1)once('c'+i,chd(+i).n+'. '+chd(+i).d)}
+ else if(k=='p'){c=proofCost();if(s.I<c)return;s.I-=c;s.proof++;once('p','Une photo floue circule. On n\'y voit rien, donc on y voit tout.')}
+ else if(k=='m'){c=monCost();if(s.I<c)return;s.I-=c;s.mon++;once('m','Des t-shirts « J\'ai vu la lumière » se vendent au marché.')}
+ else{const u=UP.find(x=>x.id==i);if(s.I<u.c)return;s.I-=u.c;s.ups[u.id]=1;log(u.n+'. '+u.d)}
+ sig='';tick(0)};
+let press=null;
+const down=e=>{if(e.button!==0)return;const el=e.target.closest('button[data-k]');press=el?{k:el.dataset.k,i:el.dataset.i,x:e.clientX,y:e.clientY}:null};
+const up=e=>{if(!press)return;const p=press;press=null;if(Math.abs(e.clientX-p.x)>12||Math.abs(e.clientY-p.y)>12)return;
+ const el=document.querySelector(`button[data-k="${p.k}"][data-i="${p.i}"]`);if(el)doBuy(el)};
+for(const id of['chl','upl']){$(id).addEventListener('pointerdown',down);$(id).addEventListener('click',e=>{if(e.detail===0){const el=e.target.closest('button[data-k]');if(el)doBuy(el)}})}
+addEventListener('pointerup',up);addEventListener('pointercancel',()=>press=null);
+
+// Actions
+$('tell').onclick=()=>{const add=(s.ups.voix?3:1)*legM()*(1+s.z);s.B=Math.min(N(),s.B+add);const g=add*val()*.5;s.I+=g;s.earned+=g;s.all+=g;tick(0)};
+$('x').addEventListener('input',e=>{s.x=e.target.value/100;tick(0)});
+$('expbtn').onclick=()=>{if(s.B<N()*.5||s.I<expCost())return;s.I-=expCost();s.z++;if(s.z>s.maxZ)s.maxZ=s.z;sig='';log(zone(s.z).m);tick(0)};
+$('presbtn').onclick=()=>{const g=presGain();if(g<1)return;s=fresh({legend:s.legend+g,run:s.run+1,all:s.all,seen:s.seen});sig='';
+ log('Nouvelle rumeur. On raconte que la précédente était vraie. Ça aide.');save();cloudSave(true);tick(0)};
+$('reset').onclick=()=>$('confirm').classList.remove('hide');
+$('no').onclick=()=>$('confirm').classList.add('hide');
+$('yes').onclick=()=>{try{localStorage.removeItem('rumeur-v1')}catch(e){}s=fresh();sig='';$('confirm').classList.add('hide');$('x').value=20;log('Un village. Un étang. Une nuit sans lune.');cloudSave(true);tick(0)};
+
+// Relevés
+const stats=()=>{const n=N(),c=cred(s.x),b=spread(s.x)*c,f=forget(),fill=s.B/n,eq=eqFill(s.x);
+ const rows=[['Influence','g',fmt(s.I)+' ✦'],['Revenu','g',fmt(income())+' ✦/s'],['Croyants',' ',fmt(s.B)+' / '+fmt(n)],['Crédibilité',c<.4?'r':'',pct(c)],['Propagation','',fmt(b)+' /s'],['Oubli','',fmt(f)+' /s'],['Plafond de la zone',eq<.5?'r':'',pct(eq)]];
+ if(s.legend)rows.push(['Légendes','g',s.legend+' (+'+s.legend*20+' %)']);
+ const st=$('stats');if(st.children.length!=rows.length*2)st.innerHTML=rows.map(()=>'<span></span><b></b>').join('');
+ rows.forEach((r,i)=>{setT(st.children[i*2],r[0]);const b=st.children[i*2+1];setT(b,r[2]);b.className=r[1].trim()});
+ $('meter').querySelector('i').style.width=Math.min(100,fill*100)+'%';
+ setT($('xval'),pct(s.x));
+ const v=[...VER].reverse().find(v=>s.x>=v[0]);setT($('quote'),v[1]);
+ setT($('qsub'),c<.3?'Presque plus personne n\'y croit vraiment.':c<.6?'On la répète, mais avec un sourire en coin.':'On la raconte à voix basse, sérieusement.');
+ setT($('zname'),zone(s.z).n+' · '+fmt(n)+' habitants');
+ const ok=fill>=.5,cost=expCost();
+ setT($('exptxt'),'Étendre vers '+zone(s.z+1).n+' ('+fmt(zone(s.z+1).N)+' habitants) : il faut 50 % de croyants ici'+(ok?' ✓':' ('+pct(fill)+')')+' et '+fmt(cost)+' ✦.'+(eq<.5&&!ok?' Ton plafond est sous 50 % : ajoute des canaux ou règle l\'exagération.':''));
+ $('expbtn').disabled=!ok||s.I<cost;setT($('expbtn'),'Étendre la rumeur → '+zone(s.z+1).n);
+ const pg=presGain();$('pres').classList.toggle('hide',s.maxZ<4);
+ setT($('prestxt'),'Abandonner cette rumeur pour en lancer une nouvelle : +'+pg+' légendes (+20 % propagation et revenu chacune, pour toujours). Elles viennent de la zone la plus large atteinte : Pays 4, Continent 9, Monde 16…');
+ setT($('runno'),s.run==1?'Première rumeur':'Rumeur n° '+s.run);
+ if(s.ups.sondage){const bx=bestX();$('opt').innerHTML='<span></span>';const sp=$('opt').firstChild;sp.style.left=(bx*100)+'%';sp.textContent='▲ idéal '+pct(bx)}else $('opt').innerHTML=''};
+
+// Carte : points allumés depuis le centre, les sceptiques clignotent
+const cv=$('cv'),cx=cv.getContext('2d'),still=matchMedia('(prefers-reduced-motion:reduce)').matches;let dots=[],dW=0;
+const drawMap=time=>{const W=cv.clientWidth,H=cv.clientHeight,dpr=devicePixelRatio||1;if(!W)return;
+ if(cv.width!=Math.round(W*dpr)){cv.width=W*dpr;cv.height=H*dpr}
+ if(dW!=W){dW=W;dots=[];const step=Math.max(11,W/34);for(let y=step/2+18;y<H;y+=step)for(let x=step/2;x<W;x+=step){const jx=x+(Math.sin(x*12.9+y*78.2)*.35)*step,jy=y+(Math.cos(x*39.3+y*11.1)*.35)*step,d=Math.hypot(jx-W/2,jy-H/2)*(1+.35*Math.sin(x*.07+y*.05));dots.push({x:jx,y:jy,d,r:Math.random()})}dots.sort((a,b)=>a.d-b.d)}
+ cx.setTransform(dpr,0,0,dpr,0,0);cx.fillStyle='#0b0a0e';cx.fillRect(0,0,W,H);
+ const t=still?0:time/1000,lit=Math.round(Math.min(1,s.B/N())*dots.length),c=cred(s.x),maxD=dots.length?dots[dots.length-1].d:1;
+ for(let i=0;i<dots.length;i++){const p=dots[i];
+  if(i<lit){const doubt=p.r>c,fl=doubt?.35+.35*Math.sin(t*6+p.r*40):1;cx.fillStyle=doubt?`rgba(255,90,78,${fl})`:'#ffbe3d';cx.shadowColor='#ffbe3d';cx.shadowBlur=doubt?0:6;cx.beginPath();cx.arc(p.x,p.y,2.6,0,7);cx.fill()}
+  else{cx.shadowBlur=0;cx.fillStyle='#3a3642';cx.beginPath();cx.arc(p.x,p.y,1.6,0,7);cx.fill()}}
+ cx.shadowBlur=0;
+ // onde qui part du centre
+ if(!still&&lit>0){const ph=(t*.35)%1,rr=ph*maxD*Math.min(1,lit/dots.length+.15);cx.strokeStyle=`rgba(255,190,61,${.5*(1-ph)})`;cx.lineWidth=2;cx.beginPath();cx.arc(W/2,H/2,rr,0,7);cx.stroke()}};
+const loop=time=>{drawMap(time);requestAnimationFrame(loop)};
+
+// Histoire
+const story=()=>{if(s.B>=5)once('a','Cinq personnes y croient. C\'est comme ça que tout commence.');
+ if(cred(s.x)<.3)once('lowc','Tu en fais trop. On rit dans ton dos.');
+ if(s.x>=.8)once('hix','Quelqu\'un ajoute un détail que tu n\'avais pas inventé. Puis un autre.');
+ if(s.maxZ>=4)once('pres','On murmure qu\'une rumeur abandonnée devient une légende.')};
+
+// Boucle
+function tick(dt){if(dt>0)advance(dt);story();renderLists();updLists();stats()}
+const restore=r=>{s=Object.assign(fresh(),r);sig='';drawLog();$('x').value=Math.round(s.x*100);
+ const off=Math.max(0,Math.min((Date.now()-s.t)/1000,8*3600)),i0=s.I;
+ if(off>5){advance(off);const g=s.I-i0;if(g>=1)log('Pendant ton absence : +'+fmt(g)+' ✦.')}tick(0)};
+const loc=load(),locSaved=loc&&loc.saved||0;
+s=fresh();$('x').value=20;
+if(loc)restore(loc);else{log('Un village. Un étang. Une nuit sans lune.');log('Tu as vu quelque chose. Enfin, tu crois.')}
+(async()=>{try{
+ if(typeof claude==='undefined'){$('savenote').textContent='Partie sauvegardée dans ce navigateur.';return}
+ const db=await claude.use('db'),u=await claude.use('user');if(!db||!u){$('savenote').textContent='Partie sauvegardée dans ce navigateur.';return}
+ const ref=db.collection('data/users/'+(await u.id())).doc('rumeur'),sn=await ref.get();
+ if(sn.exists){const d=sn.data();if(d&&typeof d.j=='string'&&(d.t||0)>locSaved){restore(JSON.parse(d.j));log('Partie récupérée depuis ton autre appareil.')}lastT=Math.max(lastT,d&&d.t||0)}
+ cloud=ref;$('savenote').textContent='Sauvegarde en ligne active.';cloudSave();
+}catch(e){$('savenote').textContent='Partie sauvegardée dans ce navigateur.'}})();
+let last=performance.now();
+setInterval(()=>{const n=performance.now();tick(Math.min(8*3600,(n-last)/1000));last=n},100);
+setInterval(save,5000);setInterval(cloudSave,15000);
+addEventListener('visibilitychange',()=>{if(document.hidden)cloudSave(true);else cloudPull()});
+addEventListener('pagehide',()=>cloudSave(true));
+tick(0);requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

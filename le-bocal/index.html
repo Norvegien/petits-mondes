@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Le Bocal</title>
+<meta name="claude:search" content="Un jeu incrémental (idle game) d'écosystème : on fait vivre un bocal d'algues, de daphnies et de poissons dont les populations suivent une dynamique proie-prédateur. On gagne de l'essence en prélevant dans chaque population sans la faire s'effondrer, puis on agrandit le bocal en aquarium, mare, lac, océan et au-delà. Bocal animé, courbes de population, réglages de prélèvement, sauvegarde en ligne.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calme, attentif, un peu naturaliste ; on observe plus qu'on ne produit
+   IDEA: le carnet d'un naturaliste penché sur un bocal, avec ses relevés de populations
+   PICTURE: le bocal lui-même, vivant : algues qui ondulent, daphnies qui dansent, poissons qui chassent
+   COLOUR and TYPE: eau vert-bleu profond, vert algue, ambre daphnie, corail poisson ; Fraunces + Atkinson Hyperlegible
+   LAYOUT: bocal à gauche, relevés et prélèvements au centre, achats à droite ; empilé sur mobile */
+:root{color-scheme:light dark;--bg:light-dark(#e6f0ec,#071513);--ink:light-dark(#0f2622,#dcefe8);--mut:light-dark(#557069,#7fa198);--alg:light-dark(#2f8a45,#5cc874);--dap:light-dark(#b0740f,#f0b545);--fish:light-dark(#d1492b,#ff7f5e);--line:light-dark(#bcd3cb,#18332e);--card:light-dark(#f4faf7,#0c1f1c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;cursor:pointer;text-align:left}
+button:hover:not(:disabled){border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--alg);outline-offset:2px}
+h2{font-size:14px;font-weight:700;color:var(--mut);margin:0 0 8px}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(16px,3vw,36px) max(4vw,14px)}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 20px;margin-bottom:18px}
+header h1{font:600 clamp(34px,5vw,50px)/1.05 Fraunces,Georgia,serif;margin:0}
+header p{margin:0;color:var(--mut)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:26px}
+@media(max-width:1000px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.c3{grid-column:1/-1}}
+@media(max-width:640px){.grid{grid-template-columns:minmax(0,1fr)}}
+.jar{position:relative;aspect-ratio:4/5;max-height:560px;width:100%}
+.jar canvas{position:absolute;inset:0;width:100%;height:100%}
+.big{width:100%;font-weight:700;font-size:18px;text-align:center;margin-top:12px;background:var(--alg);color:#fff;border:0}
+.big:hover:not(:disabled){filter:brightness(1.1)}
+#log{list-style:none;margin:14px 0 0;padding:0;max-height:260px;overflow:hidden;mask-image:linear-gradient(#000 55%,transparent)}
+#log li{padding:3px 0;font-size:15px}#log li:first-child{font-weight:700}
+</style>
+<div class="wrap">
+<a href="../" style="display:inline-block;font-size:13px;color:inherit;opacity:.65;margin-bottom:10px;text-decoration:none">← Petits Mondes</a>
+<header><h1>Le Bocal</h1><p id="hab">Un bocal sur un rebord de fenêtre</p></header>
+<div class="grid">
+ <section class="c1">
+  <div class="jar" id="jar"><canvas id="cv" aria-label="Le bocal et ses habitants"></canvas></div>
+  <button class="big" id="pick">Cueillir des algues</button>
+  <ul id="log"></ul>
+ </section>
+<style>
+.pop{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 10px;align-items:center;margin-bottom:6px}
+.dot{width:12px;height:12px;border-radius:50%}
+.pop b{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;grid-column:2/4}
+.bar i{display:block;height:100%;border-radius:4px;transition:width .3s}
+.state{margin:12px 0;padding:10px 12px;border-radius:10px;background:var(--card);border:1px solid var(--line);font-size:15px}
+.fig{position:relative;height:150px;margin:6px 0 16px;border-bottom:1px solid var(--line)}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.sl{margin:10px 0}
+.sl label{display:flex;justify-content:space-between;gap:10px;font-size:15px}
+.sl input{width:100%;height:32px;accent-color:var(--c)}
+.sl small{color:var(--mut);font-size:13px}
+.money{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:15px;margin-bottom:10px}
+.money b{font:600 28px/1 Fraunces,Georgia,serif;white-space:nowrap}
+</style>
+ <section class="c2">
+  <div class="money"><span>Essence</span><b id="ess">0</b></div>
+  <div class="money" style="margin-top:-6px"><span id="incl">Revenu</span><span id="inc">0 /s</span></div>
+  <h2>Populations</h2>
+  <div id="pops"></div>
+  <div class="state" id="state"></div>
+  <h2>Relevé des 2 dernières minutes</h2>
+  <div class="fig"><canvas id="gr"></canvas></div>
+  <div id="harv" class="hide"><h2>Prélèvement automatique (par seconde)</h2><div id="sliders"></div></div>
+ </section>
+<style>
+.list{display:grid;gap:7px;margin-bottom:18px}
+.it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;width:100%}
+.it .n{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.it .c{white-space:nowrap;font-variant-numeric:tabular-nums}
+.it .d{grid-column:1/-1;font-size:13px;color:var(--mut)}
+footer{margin-top:28px;font-size:13px;color:var(--mut);display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+footer button{padding:6px 10px;min-height:36px;font-size:13px}
+</style>
+ <section class="c3">
+  <div id="introw" class="hide"><h2>Introduire</h2><div class="list" id="intro"></div></div>
+  <div id="upw" class="hide"><h2>Aménager</h2><div class="list" id="ups"></div></div>
+ </section>
+</div>
+<footer><span id="savenote">Connexion à la sauvegarde…</span><button id="reset">Tout effacer</button><span id="confirm" class="hide">Sûr ? <button id="yes">Oui, effacer</button> <button id="no">Non</button></span></footer>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const SUF=['','k','M','Md','T','Qa','Qi','Sx','Sp','Oc','No','Dc'];
+const fmt=n=>{if(!isFinite(n))return'∞';if(n<1000)return n<10&&n%1?n.toFixed(1).replace('.',','):Math.floor(n).toString();const e=Math.floor(Math.log10(n)/3);if(e<SUF.length)return(n/1000**e).toFixed(n/1000**e<100?2:1).replace('.',',')+' '+SUF[e];return n.toExponential(2).replace('+','')};
+
+// Habitats : chaque agrandissement multiplie la capacité ×10
+const HAB=[['Bocal','Un bocal sur un rebord de fenêtre','Une goutte d\'eau verte. Quelque chose y pousse.'],['Aquarium','Un aquarium dans le salon','Le bocal était trop petit. L\'eau verdit plus vite ici.'],['Bassin','Un bassin au fond du jardin','Des grenouilles viennent voir. Elles repartent.'],['Mare','Une mare dans un pré','La mare n\'a plus de bord net. Elle déborde dans l\'herbe.'],['Étang','Un étang entouré de roseaux','Les oiseaux migrateurs s\'arrêtent pour regarder.'],['Lac','Un lac entre deux collines','Le lac a son propre climat. Les nuages s\'y reflètent.'],['Mer intérieure','Une mer fermée','Les cartes doivent être redessinées.'],['Océan','Un océan entier','Les courants obéissent à ton bocal.'],['Planète-océan','Une planète couverte d\'eau','Vue de l\'espace, la planète est verte et ambre.']];
+const hab=i=>i<HAB.length?{n:HAB[i][0],d:HAB[i][1],m:HAB[i][2]}:{n:'Monde aquatique '+(i-HAB.length+2),d:'Un monde aquatique de plus, quelque part',m:'Un autre monde. Les daphnies y étaient déjà, on ne sait pas comment.'};
+
+const SP=[{k:'P',n:'Algues',c:'--alg',v:1},{k:'H',n:'Daphnies',c:'--dap',v:6},{k:'C',n:'Poissons',c:'--fish',v:40}];
+const UPS=[
+ {id:'epuisette',n:'Épuisette',c:40,d:'Prélève les algues automatiquement.',need:()=>s.earned>=15},
+ {id:'filet',n:'Filet fin',c:400,d:'Prélève les daphnies automatiquement.',need:()=>s.H>0||s.ups.filet},
+ {id:'canne',n:'Canne à pêche',c:4000,d:'Prélève les poissons automatiquement.',need:()=>s.C>0||s.ups.canne},
+ {id:'decomp',n:'Décomposeurs',c:25000,d:'Les morts nourrissent le fond. Capacité ×2.',need:()=>s.earned>=8000},
+ {id:'pompe',n:'Pompe à oxygène',c:2e5,d:'Daphnies et poissons meurent 30 % moins vite.',need:()=>s.earned>=6e4},
+ {id:'rapide',n:'Algues à croissance rapide',c:2e6,d:'Croissance des algues ×1,5.',need:()=>s.earned>=6e5},
+ {id:'symb',n:'Symbiose',c:5e7,d:'Bonus d\'équilibre ×1,5 → ×2,5.',need:()=>s.hab>=3}];
+
+let s;
+const fresh=()=>({ess:0,earned:0,P:10,H:0,C:0,hp:0,hh:0,hc:0,light:0,soil:0,evo:0,hab:0,ups:{},log:[],seen:{},hist:[],t:Date.now(),saved:0});
+
+// Paramètres de l'écosystème
+const K=()=>100*Math.pow(10,s.hab)*Math.pow(1.15,s.soil)*(s.ups.decomp?2:1);
+// la lumière est plafonnée (×2,2) : une croissance trop rapide rend la simulation instable et le jeu trop facile
+const LMAX=10,lightF=()=>1+.12*Math.min(s.light,LMAX);
+const rate=()=>.6*lightF()*(s.ups.rapide?1.5:1);
+const mort=()=>s.ups.pompe?.7:1;
+const vmul=()=>Math.pow(1.2,s.hab)*Math.pow(1.25,s.evo);
+const harm=()=>s.H>0&&s.C>0?(s.ups.symb?2.5:1.5):1;
+const val=i=>SP[i].v*vmul();
+// Coûts des achats répétables
+// coûts calibrés par simulation : Aquarium ≈ 4 min, Bassin ≈ 12 min, Mare ≈ 30 min, Étang ≈ 1 h, puis ça ralentit
+const cost={light:()=>50*Math.pow(3.5,s.light),soil:()=>150*Math.pow(3,s.soil),evo:()=>1e5*Math.pow(25,s.evo),hab:()=>4000*Math.pow(120,s.hab),
+ H:()=>20*Math.pow(8,s.hab),C:()=>200*Math.pow(8,s.hab)};
+
+// Un pas de simulation (proies-prédateurs avec croissance logistique des algues)
+const step=dt=>{const k=K(),r=rate(),m=mort(),P=s.P,H=s.H,C=s.C;
+ const dP=r*P*(1-P/k)-1.2*P*H/k-s.hp*P;
+ const dH=.6*P*H/k-.15*m*H-1.5*H*C/k-s.hh*H;
+ const dC=.6*H*C/k-.12*m*C-s.hc*C;
+ const g=(s.hp*P*val(0)+s.hh*H*val(1)+s.hc*C*val(2))*harm()*dt;s.ess+=g;s.earned+=g;
+ s.P=Math.max(k*1e-3,P+dP*dt);s.H=Math.max(0,H+dH*dt);s.C=Math.max(0,C+dC*dt);
+ // extinction en dessous d'un individu
+ if(H>0&&s.H<.5){s.H=0;event('xH')}if(C>0&&s.C<.5){s.C=0;event('xC')}};
+const advance=dt=>{let n=Math.ceil(dt/.02);const h=dt/n;while(n--)step(h)};
+const income=()=>(s.hp*s.P*val(0)+s.hh*s.H*val(1)+s.hc*s.C*val(2))*harm();
+
+// Journal
+const log=t=>{s.log.unshift(t);s.log.length=Math.min(s.log.length,30);drawLog()};
+const drawLog=()=>{$('log').innerHTML=s.log.map(()=>'<li></li>').join('');[...$('log').children].forEach((li,i)=>li.textContent=s.log[i])};
+const once=(k,t)=>{if(!s.seen[k]){s.seen[k]=1;log(t)}};
+const event=k=>{const T={xH:'Les daphnies ont disparu. L\'eau devient verte et immobile.',xC:'Le dernier poisson flotte à la surface. Les daphnies, elles, s\'agitent.'};log(T[k])};
+
+// Sauvegarde locale + en ligne
+const load=()=>{try{const r=JSON.parse(localStorage.getItem('bocal-v2'));if(r&&typeof r.ess=='number')return r}catch(e){}return null};
+const save=()=>{s.t=s.saved=Date.now();try{localStorage.setItem('bocal-v2',JSON.stringify(s))}catch(e){}};
+let cloud=null,busy=false,lastJ='',lastT=0;
+const cloudSave=async force=>{if(!cloud||busy||(document.hidden&&force!==true))return;save();const j=JSON.stringify(s);if(j==lastJ)return;busy=true;try{await cloud.set({j,t:s.saved});lastJ=j;lastT=s.saved}catch(e){}busy=false};
+const cloudPull=async()=>{if(!cloud)return;try{const sn=await cloud.get(),d=sn.exists&&sn.data();if(d&&typeof d.j=='string'&&(d.t||0)>lastT){lastT=d.t;restore(JSON.parse(d.j));log('Partie récupérée depuis ton autre appareil.')}}catch(e){}};
+
+// Listes d'achat : reconstruites seulement si la structure change
+let sig='';
+const btn=(k,i)=>`<button class="it" data-k="${k}" data-i="${i}"><span class="n"></span><span class="c"></span><span class="d"></span></button>`;
+const setT=(el,t)=>{if(el.textContent!==t)el.textContent=t};
+const renderLists=()=>{
+ const showH=s.earned>=10,showC=s.earned>=150||s.C>0,ups=UPS.filter(u=>!s.ups[u.id]&&u.need()),showEvo=s.earned>=2e4,showHab=s.earned>=800;
+ const k=[s.light<LMAX,showH,showC,ups.map(u=>u.id).join(),showEvo,showHab,s.ups.epuisette,s.ups.filet,s.ups.canne].join('|');if(k==sig)return;sig=k;
+ $('intro').innerHTML=(showH?btn('i','H'):'')+(showC?btn('i','C'):'');
+ $('ups').innerHTML=(s.light<LMAX?btn('r','light'):'')+btn('r','soil')+(showHab?btn('r','hab'):'')+(showEvo?btn('r','evo'):'')+ups.map(u=>btn('u',u.id)).join('');
+ $('introw').classList.toggle('hide',!showH);$('upw').classList.toggle('hide',s.earned<20);
+ // curseurs de prélèvement
+ const sl=[['hp',0,'epuisette',30],['hh',1,'filet',20],['hc',2,'canne',12]].filter(x=>s.ups[x[2]]);
+ $('sliders').innerHTML=sl.map(([key,i,,max])=>`<div class="sl" style="--c:var(${SP[i].c})"><label for="sl-${key}"><span>${SP[i].n}</span><b id="v-${key}"></b></label><input type="range" id="sl-${key}" data-key="${key}" min="0" max="${max}" step="0.5"><small id="y-${key}"></small></div>`).join('');
+ for(const [key] of sl)$('sl-'+key).value=s[key]*100;
+ $('harv').classList.toggle('hide',!sl.length);
+};
+const RD={light:['Lumière','Croissance des algues +12 % (10 niveaux max).'],soil:['Terreau','Capacité du milieu ×1,15.'],evo:['Évolution','Valeur de toutes les espèces ×1,25.'],hab:['Agrandir','']};
+const updLists=()=>{
+ for(const el of $('intro').children){const i=el.dataset.i,sp=i=='H'?1:2,amt=K()*(i=='H'?.05:.02);
+  setT(el.querySelector('.n'),'+'+fmt(Math.max(1,amt))+' '+SP[sp].n.toLowerCase());setT(el.querySelector('.c'),fmt(cost[i]())+' ✦');
+  setT(el.querySelector('.d'),i=='H'?'Elles mangent les algues. Rapportent ×6.':'Ils mangent les daphnies. Rapportent ×40.');el.disabled=s.ess<cost[i]()}
+ for(const el of $('ups').children){const k=el.dataset.k,i=el.dataset.i;
+  if(k=='r'){const c=cost[i]();setT(el.querySelector('.n'),i=='hab'?'Agrandir → '+hab(s.hab+1).n:RD[i][0]+' '+(s[i]+1));setT(el.querySelector('.c'),fmt(c)+' ✦');
+   setT(el.querySelector('.d'),i=='hab'?'Capacité ×10, valeur ×1,2. Les populations gardent leurs proportions.':RD[i][1]);el.disabled=s.ess<c}
+  else{const u=UPS.find(x=>x.id==i);setT(el.querySelector('.n'),u.n);setT(el.querySelector('.c'),fmt(u.c)+' ✦');setT(el.querySelector('.d'),u.d);el.disabled=s.ess<u.c}}
+ for(const [key,i] of [['hp',0],['hh',1],['hc',2]]){const v=$('v-'+key);if(!v)continue;const N=[s.P,s.H,s.C][i];
+  setT(v,(s[key]*100).toFixed(1).replace('.',',')+' %');setT($('y-'+key),'≈ '+fmt(s[key]*N*val(i)*harm())+' ✦/s')}
+};
+
+// Achats
+const doBuy=el=>{if(el.disabled)return;const k=el.dataset.k,i=el.dataset.i;
+ if(k=='i'){const c=cost[i]();if(s.ess<c)return;s.ess-=c;const amt=Math.max(1,K()*(i=='H'?.05:.02));s[i]+=amt;
+  once('i'+i,i=='H'?'Des daphnies. Des points ambrés qui sautillent dans le vert.':'Un poisson. Il ne bouge presque pas. Puis il chasse.')}
+ else if(k=='r'){const c=cost[i]();if(s.ess<c)return;s.ess-=c;
+  if(i=='hab'){s.hab++;s.P*=10;s.H*=10;s.C*=10;$('hab').textContent=hab(s.hab).d;log(hab(s.hab).m)}else s[i]++}
+ else{const u=UPS.find(x=>x.id==i);if(s.ess<u.c)return;s.ess-=u.c;s.ups[u.id]=1;log(u.n+'. '+u.d)}
+ sig='';tick(0)};
+// achat au relâchement, retrouvé par type + numéro (robuste si le bouton est redessiné)
+let press=null;
+const down=e=>{if(e.button!==0)return;const el=e.target.closest('button[data-k]');press=el?{k:el.dataset.k,i:el.dataset.i,x:e.clientX,y:e.clientY}:null};
+const up=e=>{if(!press)return;const p=press;press=null;if(Math.abs(e.clientX-p.x)>12||Math.abs(e.clientY-p.y)>12)return;
+ const el=document.querySelector(`button[data-k="${p.k}"][data-i="${p.i}"]`);if(el)doBuy(el)};
+for(const id of['intro','ups']){$(id).addEventListener('pointerdown',down);$(id).addEventListener('click',e=>{if(e.detail===0){const el=e.target.closest('button[data-k]');if(el)doBuy(el)}})}
+addEventListener('pointerup',up);addEventListener('pointercancel',()=>press=null);
+$('sliders').addEventListener('input',e=>{const k=e.target.dataset.key;if(k){s[k]=e.target.value/100;updLists()}});
+$('pick').onclick=()=>{const take=s.P*.1,g=take*val(0)*harm();s.P-=take;s.ess+=g;s.earned+=g;tick(0)};
+$('reset').onclick=()=>$('confirm').classList.remove('hide');
+$('no').onclick=()=>$('confirm').classList.add('hide');
+$('yes').onclick=()=>{try{localStorage.removeItem('bocal-v2')}catch(e){}s=fresh();sig='';$('confirm').classList.add('hide');log('Un bocal vide, de l\'eau, de la lumière.');cloudSave(true);tick(0)};
+
+// Affichage des relevés
+const popsBox=$('pops');popsBox.innerHTML=SP.map(sp=>`<div class="pop"><span class="dot" style="background:var(${sp.c})"></span><span>${sp.n}</span><b></b><div class="bar"><i style="background:var(${sp.c})"></i></div></div>`).join('');
+const trend=i=>{const h=s.hist;if(h.length<6)return 0;const a=h[h.length-6][i],b=h[h.length-1][i];return a?(b-a)/a:0};
+const stats=()=>{const k=K(),N=[s.P,s.H,s.C];
+ [...popsBox.children].forEach((row,i)=>{const t=trend(i);setT(row.querySelector('b'),fmt(N[i])+(N[i]>0?(t>.03?' ↑':t<-.03?' ↓':' ='):''));row.querySelector('i').style.width=Math.min(100,N[i]/k*100*(i==0?1:i==1?2.5:5))+'%'});
+ setT($('ess'),fmt(s.ess)+' ✦');setT($('inc'),fmt(income())+' ✦/s');
+ let st;
+ if(s.H==0&&s.C==0)st='Seules les algues vivent ici. Introduis des daphnies pour lancer la chaîne.';
+ else if(s.C==0)st='Algues et daphnies. Sans prédateur, les daphnies vont dévorer les algues.';
+ else if(s.H==0)st='Les poissons n\'ont plus rien à manger. Réintroduis des daphnies vite.';
+ else{const sw=Math.max(...[0,1,2].map(i=>Math.abs(trend(i))));st='Équilibre '+(sw<.02?'stable':sw<.08?'qui oscille':'agité')+' : bonus ×'+String(harm()).replace('.',',')+' sur tous les prélèvements.'}
+ setT($('state'),st)};
+
+// Couleurs réelles des variables CSS (le canvas ne comprend pas light-dark())
+const probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);
+const col=v=>{probe.style.color=`var(${v})`;return getComputedStyle(probe).color};
+// Courbes des populations (relatives à la capacité)
+const gr=$('gr'),gx=gr.getContext('2d');
+const drawGraph=()=>{const W=gr.clientWidth,H=gr.clientHeight,dpr=devicePixelRatio||1;if(!W)return;
+ if(gr.width!=W*dpr){gr.width=W*dpr;gr.height=H*dpr}gx.setTransform(dpr,0,0,dpr,0,0);gx.clearRect(0,0,W,H);
+ const h=s.hist,sc=[1,2.5,5];
+ [0,1,2].forEach(i=>{gx.strokeStyle=col(SP[i].c);gx.lineWidth=2;gx.beginPath();
+  h.forEach((p,j)=>{const x=W*j/119,y=H-4-Math.min(1,p[i]*sc[i])*(H-8);j?gx.lineTo(x,y):gx.moveTo(x,y)});gx.stroke()})};
+
+// Le bocal animé
+const cv=$('cv'),cx=cv.getContext('2d');let fishes=[],daphs=[],still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const drawJar=time=>{const W=cv.clientWidth,H=cv.clientHeight,dpr=devicePixelRatio||1;if(!W)return;
+ if(cv.width!=Math.round(W*dpr)){cv.width=W*dpr;cv.height=H*dpr}cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,W,H);
+ const A=col('--alg'),D=col('--dap'),F=col('--fish'),INK=col('--ink');
+ const k=K(),t=still?0:time/1000,x0=W*.1,x1=W*.9,y0=H*.14,y1=H*.96,neck=W*.16;
+ // verre
+ cx.save();cx.beginPath();cx.moveTo(x0+neck,y0);cx.lineTo(x1-neck,y0);cx.quadraticCurveTo(x1,y0+H*.04,x1,y0+H*.16);cx.lineTo(x1,y1-24);cx.quadraticCurveTo(x1,y1,x1-24,y1);cx.lineTo(x0+24,y1);cx.quadraticCurveTo(x0,y1,x0,y1-24);cx.lineTo(x0,y0+H*.16);cx.quadraticCurveTo(x0,y0+H*.04,x0+neck,y0);cx.closePath();
+ const wg=cx.createLinearGradient(0,y0,0,y1);const green=Math.min(1,s.P/k);wg.addColorStop(0,`rgba(${90-40*green},${170+40*green},${190-80*green},.35)`);wg.addColorStop(1,`rgba(${20},${80+50*green},${70},.75)`);
+ cx.fillStyle=wg;cx.fill();cx.clip();
+ // reflets de surface
+ const wy=y0+H*.07;cx.fillStyle='rgba(255,255,255,.18)';cx.fillRect(x0,wy-2,x1-x0,3);
+ // fond
+ cx.fillStyle='rgba(60,45,25,.7)';cx.beginPath();cx.ellipse((x0+x1)/2,y1,(x1-x0)/1.8,H*.05,0,0,Math.PI*2);cx.fill();
+ // algues
+ const na=Math.round(Math.min(1,s.P/k)*34);cx.lineCap='round';
+ for(let i=0;i<na;i++){const bx=x0+12+(i*53%97)/97*(x1-x0-24),hgt=H*(.12+(i*31%17)/17*.38);cx.strokeStyle=A;cx.globalAlpha=.6+.4*((i*7)%5)/5;cx.lineWidth=3+(i%3);
+  cx.beginPath();cx.moveTo(bx,y1-H*.03);for(let j=1;j<=6;j++){const yy=y1-H*.03-hgt*j/6;cx.lineTo(bx+Math.sin(t*1.3+i+j*.7)*j*2.2,yy)}cx.stroke()}
+ cx.globalAlpha=1;
+ // daphnies
+ const nd=Math.round(Math.min(1,s.H/(.4*k))*60);while(daphs.length<nd)daphs.push({x:Math.random(),y:Math.random(),p:Math.random()*9});daphs.length=nd;
+ cx.fillStyle=D;for(const d of daphs){const px=x0+16+(d.x+.03*Math.sin(t*2+d.p))%1*(x1-x0-32),py=wy+12+(d.y+.04*Math.sin(t*3.1+d.p*2))%1*(y1-wy-40);cx.beginPath();cx.arc(px,py,2.6,0,7);cx.fill()}
+ // poissons
+ const nf=Math.round(Math.min(1,s.C/(.25*k))*14);while(fishes.length<nf)fishes.push({p:Math.random()*9,y:.15+Math.random()*.6,sp:.05+Math.random()*.06});fishes.length=nf;
+ cx.fillStyle=F;for(const f of fishes){const ph=(t*f.sp+f.p)%2,dir=ph<1?1:-1,u=ph<1?ph:2-ph,px=x0+20+u*(x1-x0-40),py=wy+f.y*(y1-wy-30)+Math.sin(t*1.7+f.p)*6;
+  cx.beginPath();cx.ellipse(px,py,11,5.5,0,0,7);cx.fill();cx.beginPath();cx.moveTo(px-dir*9,py);cx.lineTo(px-dir*18,py-6);cx.lineTo(px-dir*18,py+6);cx.fill()}
+ cx.restore();
+ // contour du verre
+ cx.strokeStyle=INK;cx.globalAlpha=.55;cx.lineWidth=2.5;cx.beginPath();cx.moveTo(x0+neck,y0);cx.lineTo(x1-neck,y0);cx.quadraticCurveTo(x1,y0+H*.04,x1,y0+H*.16);cx.lineTo(x1,y1-24);cx.quadraticCurveTo(x1,y1,x1-24,y1);cx.lineTo(x0+24,y1);cx.quadraticCurveTo(x0,y1,x0,y1-24);cx.lineTo(x0,y0+H*.16);cx.quadraticCurveTo(x0,y0+H*.04,x0+neck,y0);cx.stroke();
+ cx.globalAlpha=.25;cx.fillStyle='#fff';cx.fillRect(x0+8,y0+H*.2,5,H*.45);cx.globalAlpha=1;
+ cx.fillStyle=INK;cx.fillRect(x0+neck-6,y0-H*.05,x1-x0-2*neck+12,H*.05)};
+const loop=time=>{drawJar(time);requestAnimationFrame(loop)};
+
+// Histoire
+const story=()=>{if(s.earned>=5)once('a','La lumière traverse le verre. Les algues la boivent.');
+ if(s.H>0&&s.C>0)once('h','Trois espèces. Chacune mange l\'autre, et pourtant tout tient.');
+ if(s.ups.epuisette)once('e','Prends trop, et il ne restera rien. Prends juste assez, et ça repousse.');
+ if(s.H>0&&s.C==0&&s.P<K()*.15)once('o','Les daphnies ont tout brouté. Il faudrait quelque chose pour les manger.')};
+
+// Boucle
+let histT=0;
+function tick(dt){if(dt>0)advance(dt);
+ if((histT+=dt)>=1){histT=0;const k=K();s.hist.push([s.P/k,s.H/k,s.C/k]);if(s.hist.length>120)s.hist.shift();drawGraph()}
+ story();renderLists();updLists();stats()}
+const restore=r=>{s=Object.assign(fresh(),r);sig='';drawLog();$('hab').textContent=hab(s.hab).d;
+ const off=Math.max(0,Math.min((Date.now()-s.t)/1000,8*3600)),e0=s.ess;
+ if(off>5){advance(off);const g=s.ess-e0;if(g>=1)log('Pendant ton absence : +'+fmt(g)+' ✦.')}tick(0);drawGraph()};
+
+const loc=load(),locSaved=loc&&loc.saved||0;
+s=fresh();
+if(loc)restore(loc);else{log('Un bocal, de l\'eau, de la lumière.');log('Une goutte d\'eau verte. Quelque chose y pousse.')}
+(async()=>{try{
+ if(typeof claude==='undefined'){$('savenote').textContent='Partie sauvegardée dans ce navigateur.';return}
+ const db=await claude.use('db'),u=await claude.use('user');if(!db||!u){$('savenote').textContent='Partie sauvegardée dans ce navigateur.';return}
+ const ref=db.collection('data/users/'+(await u.id())).doc('bocal-v2'),sn=await ref.get();
+ if(sn.exists){const d=sn.data();if(d&&typeof d.j=='string'&&(d.t||0)>locSaved){restore(JSON.parse(d.j));log('Partie récupérée depuis ton autre appareil.')}lastT=Math.max(lastT,d&&d.t||0)}
+ cloud=ref;$('savenote').textContent='Sauvegarde en ligne active.';cloudSave();
+}catch(e){$('savenote').textContent='Partie sauvegardée dans ce navigateur.'}})();
+let last=performance.now();
+setInterval(()=>{const n=performance.now();tick(Math.min(8*3600,(n-last)/1000));last=n},100);
+setInterval(save,5000);setInterval(cloudSave,15000);
+addEventListener('visibilitychange',()=>{if(document.hidden)cloudSave(true);else cloudPull()});
+addEventListener('pagehide',()=>cloudSave(true));
+addEventListener('resize',drawGraph);
+tick(0);drawGraph();requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
