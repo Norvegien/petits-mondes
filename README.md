@@ -38,11 +38,3 @@ Ouvrir `index.html` dans un navigateur suffit. Ou, avec un petit serveur :
 python -m http.server 8000
 # puis http://localhost:8000
 ```
-
-## Méthode
-
-Jeux conçus, testés et itérés avec l'aide d'une IA (Claude), de l'idée à l'équilibrage par simulation.
-
----
-
-Martin Boudras · [martinboudras.fr](https://martinboudras.fr)
